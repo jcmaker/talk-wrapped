@@ -42,7 +42,8 @@ E2E_BASE_URL=https://주소 npm run e2e   # 이미 떠 있는 서버 검사
 | `src/card` | canvas 결산 카드, 이미지 저장·공유 |
 | `src/landing` | 랜딩, 내보내기 안내, 오류 화면 |
 | `src/events.ts` | 세는 이벤트의 전체 목록과 전송 |
-| `server/counter.ts` | 이벤트 일별 합계(SQLite)와 `/stats` |
+| `server/counter.ts` | 이벤트 일별 합계(SQLite)와 `/stats`의 인증·CSV·JSON |
+| `server/stats.ts` | `/stats` 화면(서버가 그린 HTML·SVG) |
 | `Caddyfile` | 보안·캐시 헤더의 단일 원천(`vite preview`도 읽는다) |
 
 공유 링크의 필드 순서를 바꾸면 `src/share/link.ts`의 `VERSION`을 올린다.
@@ -81,7 +82,9 @@ E2E_BASE_URL=https://주소 npm run e2e   # 이미 떠 있는 서버 검사
 - DNT·GPC를 켠 브라우저는 보내지 않는다. 실패하면 다시 보내지 않는다.
 - 전체 합산 초당 100건까지만 센다. 스크립트로 숫자를 부풀리는 것은 완전히 막을 수 없다.
 
-조회: `https://talkwrapped.com/stats`를 열고 아이디는 아무거나, 비밀번호에 Railway 서비스 `web`의 변수 `STATS_TOKEN` 값을 넣는다. `?format=csv`, `?format=json`도 된다. 변수를 비우면 통계 경로는 404다. 틀린 값에는 1초 늦게 답하고, 맞는 값에는 언제나 바로 답한다. 막아 주는 것은 토큰의 길이이므로 아래처럼 긴 난수를 쓴다.
+조회: `https://talkwrapped.com/stats`를 열고 아이디는 아무거나, 비밀번호에 Railway 서비스 `web`의 변수 `STATS_TOKEN` 값을 넣는다. `?format=csv`, `?format=json`은 저장된 것을 전부 준다. `days=7`, `days=30`, `from=2026-12-26&to=2027-01-31`로 기간을 정한다. 변수를 비우면 통계 경로는 404다. 틀린 값에는 1초 늦게 답하고, 맞는 값에는 언제나 바로 답한다. 막아 주는 것은 토큰의 길이이므로 아래처럼 긴 난수를 쓴다.
+
+개발 중 시험한 날은 `.railway/railway.ts`의 `STATS_TEST_DAYS`에 적는다(`2026-12-25,2026-12-26`). 저장된 숫자는 그대로 두고 화면의 합계에서만 뺀다. 화면의 "넣고 보기"나 `test=1`로 넣어 볼 수 있고, CSV·JSON은 `test=0`을 붙일 때만 뺀다. 화면의 내려받기 단추는 보고 있는 화면과 같은 숫자를 준다.
 
 ## 배포 (Railway)
 
