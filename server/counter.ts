@@ -14,9 +14,20 @@ const COLUMNS = [...EVENTS, ...[...FORMATS, ...PEOPLE, ...MESSAGES].map((x) => `
 const MAX_BODY = 100
 // ponytail: IP를 다루지 않으려고 전체 합산으로만 제한한다. 한 사람이 한도를 채우면 그동안 다른 사람 것이 빠진다
 const MAX_PER_SECOND = 100
+/** 1분에 이만큼 틀리면 그 1분이 끝날 때까지 맞는 비밀번호도 보지 않는다. 역시 전체 합산이다 */
+const MAX_WRONG = 10
 
 const sha = (s: string) => createHash('sha256').update(s).digest()
 const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10) // 한국 날짜
+
+/** `Bearer 값` 또는 `Basic base64(아이디:값)`만 받는다 */
+function password(auth: string): string | null {
+  const [, scheme, value] = /^(Basic|Bearer) ([\w+/.~-]+=*)$/i.exec(auth) ?? []
+  if (!scheme || !value) return null
+  if (scheme.toLowerCase() === 'bearer') return value
+  const pair = Buffer.from(value, 'base64').toString()
+  return pair.includes(':') ? pair.slice(pair.indexOf(':') + 1) : null
+}
 
 export function createCounter(file: string, token: string | undefined) {
   const db = new DatabaseSync(file)
@@ -25,6 +36,8 @@ export function createCounter(file: string, token: string | undefined) {
   const all = db.prepare('SELECT day, event, n FROM counts ORDER BY day DESC, event')
   let second = 0
   let used = 0
+  let minute = 0
+  let wrong = 0
 
   function count(body: string): number {
     const items = ACCEPT.get(body)
@@ -46,9 +59,13 @@ export function createCounter(file: string, token: string | undefined) {
 
   function stats(req: IncomingMessage, res: ServerResponse, format: string | null) {
     if (!token) return end(res, 404)
-    const [scheme, value = ''] = (req.headers.authorization ?? '').split(' ')
-    const given = scheme === 'Bearer' ? value : Buffer.from(value, 'base64').toString().replace(/^[^:]*:/, '')
-    if (!timingSafeEqual(sha(given), sha(token))) {
+    const now = Math.floor(Date.now() / 60_000)
+    if (now !== minute) [minute, wrong] = [now, 0]
+    const auth = req.headers.authorization
+    if (auth && wrong >= MAX_WRONG) return end(res, 429)
+    const given = auth ? password(auth) : null
+    if (given === null || !timingSafeEqual(sha(given), sha(token))) {
+      if (auth) wrong++
       res.setHeader('WWW-Authenticate', 'Basic realm="stats", charset="UTF-8"')
       return end(res, 401)
     }

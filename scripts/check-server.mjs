@@ -37,6 +37,10 @@ for (const need of ["default-src 'none'", "script-src 'self'", "connect-src 'sel
 assert(!/unsafe|https?:|\*/.test(csp), `CSP가 느슨함: ${csp}`)
 assert.equal(h(home, 'x-content-type-options'), 'nosniff')
 assert.equal(h(home, 'referrer-policy'), 'no-referrer')
+assert.equal(h(home, 'cross-origin-resource-policy'), 'same-origin')
+assert.equal(h(home, 'strict-transport-security'), 'max-age=31536000; includeSubDomains')
+// 앞단 프록시가 다시 켜면 브라우저가 접속 주소를 다른 곳에 보고한다
+for (const name of ['nel', 'report-to', 'reporting-endpoints']) assert.equal(h(home, name), '', `${name} 헤더가 붙음`)
 
 const deep = await get('/does/not/exist')
 assert.equal(deep.status, 200)

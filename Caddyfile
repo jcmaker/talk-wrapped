@@ -24,7 +24,8 @@
 		Referrer-Policy "no-referrer"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		Cross-Origin-Opener-Policy "same-origin"
-		Strict-Transport-Security "max-age=31536000"
+		Cross-Origin-Resource-Policy "same-origin"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	}
 	# 위 묶음에 넣으면 묶음 전체가 응답 직전에 적용되어 아래 Worker 정책을 덮는다
 	header -Server
@@ -37,8 +38,17 @@
 	@counter path /e /stats
 	handle @counter {
 		reverse_proxy 127.0.0.1:9100 {
-			header_up -X-Forwarded-*
-			header_up -X-Real-Ip
+			header_up -X-*
+			header_up -True-Client-Ip
+			header_up -Forwarded
+			header_up -Via
+			header_up -Cdn-Loop
+			header_up -Sec-Ch-*
+			header_up -Accept*
+			header_up -Origin
+			header_up -Priority
+			header_up -Dnt
+			header_up -Sec-Gpc
 			header_up -Cf-*
 			header_up -User-Agent
 			header_up -Referer

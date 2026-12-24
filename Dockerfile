@@ -18,6 +18,7 @@ COPY package.json ./
 COPY server ./server
 COPY src/events.ts ./src/events.ts
 COPY --from=build /app/dist /srv
-RUN mkdir -p /data
+RUN apk add --no-cache su-exec
+# Railway 볼륨은 root 소유로 붙는다. root로는 소유자만 바꾸고 바로 node 사용자로 내려가 Caddy와 카운터를 띄운다.
 # 카운터가 죽어도 사이트는 떠 있고 카운터만 다시 켠다. 저장소는 /data(Railway 볼륨)
-CMD ["sh", "-c", "(while :; do node --disable-warning=ExperimentalWarning server/counter.ts; sleep 2; done) & exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
+CMD ["sh", "-c", "mkdir -p /data && chown -R node:node /data && exec su-exec node sh -c '(while :; do node --disable-warning=ExperimentalWarning server/counter.ts; sleep 2; done) & exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile'"]
