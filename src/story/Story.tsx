@@ -153,6 +153,9 @@ export default function Story({ deck, shared, onDone, onExit, onSaveSlide }: Sto
           </button>
         </header>
 
+        {shared && index === 0 && (
+          <p className="shrink-0 border-y-2 border-fg py-1.5 text-sm leading-snug font-bold">링크를 만든 사람이 적은 내용이에요. 실제 대화인지는 확인할 수 없어요.</p>
+        )}
         <div className="min-h-0 flex-1 [container-type:size]">
           <article key={index} className="flex h-full flex-col gap-[2.2cqh] pt-1">
             <Page slide={slide} />

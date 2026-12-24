@@ -1,6 +1,7 @@
-import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { type ChatInfo, type Report, type Slide, THIS_YEAR, type WorkerRequest, type WorkerResponse } from './core/types.ts'
+import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type ChatInfo, type Report, type Slide, THIS_YEAR, TIME_LIMIT, type WorkerRequest, type WorkerResponse } from './core/types.ts'
 import { analyzed, track } from './events.ts'
+import { loadContentFonts, showContentFonts } from './fonts.ts'
 import { ErrorScreen, type ErrorScreenProps } from './landing/ErrorScreen.tsx'
 import Landing from './landing/Landing.tsx'
 import { Loading, type LoadingProps } from './landing/Loading.tsx'
@@ -68,38 +69,64 @@ function Main() {
   const worker = useRef<Worker | null>(null)
   const visited = useRef(false)
   const finished = useRef<Loaded | null>(null)
+  const limit = useRef(0)
+  const [fonts, setFonts] = useState(false)
+
+  /** Worker를 없앤다. 원문은 Worker 메모리에만 있으므로 함께 사라진다 */
+  const dropWorker = useCallback(() => {
+    clearTimeout(limit.current)
+    worker.current?.terminate()
+    worker.current = null
+  }, [])
+
+  const ask = useCallback((w: Worker, msg: WorkerRequest) => {
+    clearTimeout(limit.current)
+    limit.current = window.setTimeout(() => {
+      dropWorker()
+      setView({ at: 'error', code: 'too-slow' })
+    }, TIME_LIMIT)
+    w.postMessage(msg)
+  }, [dropWorker])
 
   const getWorker = useCallback(() => {
     if (worker.current) return worker.current
     const w = new Worker(new URL('./core/worker.ts', import.meta.url), { type: 'module' })
-    const ask = (msg: WorkerRequest) => w.postMessage(msg)
     let info: ChatInfo
     w.addEventListener('message', ({ data }: MessageEvent<WorkerResponse>) => {
-      if (data.type === 'progress') setView({ at: 'loading', phase: data.phase, ratio: data.ratio })
-      else if (data.type === 'error') setView({ at: 'error', code: data.code })
-      else if (data.type === 'report') {
+      if (worker.current !== w) return
+      if (data.type === 'progress') return setView({ at: 'loading', phase: data.phase, ratio: data.ratio })
+      clearTimeout(limit.current)
+      if (data.type === 'error') {
+        dropWorker()
+        setView({ at: 'error', code: data.code })
+      } else if (data.type === 'report') {
+        dropWorker() // 연도까지 정해졌으니 원문이 더는 필요 없다
         track(analyzed(info))
         setLoaded({ report: data.report, source: 'file' })
         setView({ at: 'story' })
       } else {
         info = data.info
-        if (info.years.length === 1 && !Object.keys(info.notes).length) ask({ type: 'report', year: info.years[0]!.year })
+        if (info.years.length === 1 && !Object.keys(info.notes).length) ask(w, { type: 'report', year: info.years[0]!.year })
         else setView({ at: 'years', info })
       }
     })
-    w.addEventListener('error', () => setView({ at: 'error', code: 'crash' }))
+    w.addEventListener('error', () => {
+      if (worker.current !== w) return
+      dropWorker()
+      setView({ at: 'error', code: 'crash' })
+    })
     worker.current = w
     return w
-  }, [])
+  }, [ask, dropWorker])
 
   /** 원문을 쥔 Worker까지 버리고 처음 화면으로 */
   const reset = useCallback(() => {
-    worker.current?.terminate()
-    worker.current = null
+    dropWorker()
+    finished.current = null
     setLoaded(null)
     setAnonymous(false)
     setView({ at: 'landing' })
-  }, [])
+  }, [dropWorker])
 
   useEffect(() => {
     // 결과 화면에서 "뒤로"를 누르면 사이트를 떠나지 않고 처음 화면으로 온다
@@ -112,8 +139,8 @@ function Main() {
     addEventListener('popstate', sync)
     // 첫 화면이 뜬 뒤 나머지 코드를 받아 둔다. 이후에는 네트워크가 끊겨도 분석이 된다
     const warm = setTimeout(() => {
-      getWorker()
-      void Promise.allSettled([loadStory(), loadResult(), loadSaveSlide(), loadSample()])
+      if (history.state !== 'in') getWorker() // 이미 파일을 골랐으면 필요할 때 만든다
+      void Promise.allSettled([loadContentFonts(), loadStory(), loadResult(), loadSaveSlide(), loadSample()])
     }, 1500)
     return () => {
       removeEventListener('popstate', sync)
@@ -130,6 +157,11 @@ function Main() {
   useEffect(() => {
     if (loaded?.source === 'link') track('link_open')
   }, [loaded])
+
+  // 대화에서 나온 글자를 그릴 일이 생기면 그리기 전에 글꼴을 바꾼다
+  useLayoutEffect(() => {
+    if (view.at !== 'landing' && view.at !== 'error') void showContentFonts().then(() => setFonts(true))
+  }, [view.at])
 
   // 화면이 바뀔 때마다 맨 위로
   useEffect(() => {
@@ -149,7 +181,7 @@ function Main() {
     leaveLanding()
     setLoaded(null)
     setView({ at: 'loading', phase: 'read', ratio: 0 })
-    getWorker().postMessage({ type: 'load', files } satisfies WorkerRequest)
+    ask(getWorker(), { type: 'load', files })
   }
   const openSample = async () => {
     track('sample_start')
@@ -164,11 +196,21 @@ function Main() {
     }
   }
 
+  const hideNames = (on: boolean) => {
+    // 가리는 동안 쓰이지 않는 원문 인용은 지운다. 다시 켜도 돌아오지 않는다.
+    // 새 객체로 바꾸면 React가 앞 상태를 한동안 쥐고 있으므로 그 자리에서 지운다
+    const longest = loaded?.report.records.longest
+    // oxlint-disable-next-line react/immutability
+    if (on && longest) longest.quote = null
+    setAnonymous(on)
+  }
+
   const report = useMemo(() => loaded && (anonymous ? anonymize(loaded.report) : loaded.report), [loaded, anonymous])
 
   if (view.at === 'loading') return <Loading phase={view.phase} ratio={view.ratio} />
   if (view.at === 'error') return <ErrorScreen code={view.code} onFiles={openFiles} onHome={goHome} />
-  if (view.at === 'years') return <YearPicker info={view.info} onPick={(year) => getWorker().postMessage({ type: 'report', year } satisfies WorkerRequest)} onBack={goHome} />
+  if (!fonts && (view.at === 'years' || loaded)) return <Loading phase="count" ratio={1} />
+  if (view.at === 'years') return <YearPicker info={view.info} onPick={(year) => ask(getWorker(), { type: 'report', year })} onBack={goHome} />
   if (!loaded || !report || view.at === 'landing') return <Landing onFiles={openFiles} onSample={() => void openSample()} />
   return (
     <Suspense fallback={<Loading phase="count" ratio={1} />}>
@@ -194,7 +236,7 @@ function Main() {
           }}
         />
       ) : (
-        <Result report={report} source={loaded.source} onAnonymousChange={setAnonymous} onReplay={() => setView({ at: 'story' })} onHome={goHome} />
+        <Result report={report} source={loaded.source} onAnonymousChange={hideNames} onReplay={() => setView({ at: 'story' })} onHome={goHome} />
       )}
     </Suspense>
   )

@@ -21,5 +21,6 @@ export function toneStyle(tone: ToneId): CSSProperties {
 }
 
 /** canvas에서 쓰는 글꼴 이름. DOM의 font-display / font-sans와 같다 */
-export const FONT_DISPLAY = '"Gasoek One", "Pretendard Variable", sans-serif'
-export const FONT_BODY = '"Pretendard Variable", sans-serif'
+/** canvas는 대화에서 나온 글자를 그리므로 통짜 글꼴만 쓴다(src/fonts.ts) */
+export const FONT_DISPLAY = '"Gasoek Full", "Pretendard Full", sans-serif'
+export const FONT_BODY = '"Pretendard Full", sans-serif'

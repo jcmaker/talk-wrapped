@@ -2,6 +2,7 @@ import { inflateRawSync } from 'node:zlib'
 import { deflateSync, strToU8 } from 'fflate'
 import { describe, expect, test } from 'vitest'
 import { AWARD_IDS } from '../src/core/awards.ts'
+import { parseFiles } from '../src/core/parse/index.ts'
 import type { Member, Report } from '../src/core/types.ts'
 import { anonymize } from '../src/share/anonymize.ts'
 import { makeShareLink, readShareLink } from '../src/share/link.ts'
@@ -37,7 +38,7 @@ function makeReport(n: number): Report {
     peak: { date: '2026-05-05', messages: 1204 },
     heat: Array.from({ length: 358 }, () => rnd(5)),
     months: spread(12), hours: spread(24), weekdays: spread(7),
-    words: WORDS.slice(0, 10).map((text) => ({ text, count: rnd(900) + 1 })),
+    words: WORDS.slice(0, 10).map((text) => ({ text, count: rnd(900) + 1 })).toSorted((a, b) => b.count - a.count),
     longestLaugh: { member: n - 1, length: 84 },
     records: {
       streak: { from: '2026-03-01', to: '2026-04-09', days: 40 },
@@ -123,6 +124,11 @@ describe('신뢰 경계', () => {
       ['제목이 객체', (a) => (a[0] = { toString: 1 })],
       ['제목이 너무 김', (a) => (a[0] = '가'.repeat(61))],
       ['양방향 덮어쓰기 문자', (a) => (a[0] = 'abc\u202Edcba')],
+      ['단어 0번', (a) => (a[12][1] = a[12][1].map(() => 0))],
+      ['단어가 적게 쓴 순서', (a) => (a[12][1] = a[12][1].toReversed())],
+      ['시그니처 0번', (a) => (a[6].at(-3)[0] = 0)],
+      ['시그니처가 전체보다 많음', (a) => (a[6].at(-3)[0] = 1e8)],
+      ['가렸다면서 이름이 그대로', (a) => (a[0] = '', a[1] = 1)],
       ['연도 불일치', (a) => (a[2] = 2025)],
       ['음수 기간', (a) => (a[4] = -1)],
       ['시작일 문자열', (a) => (a[3] = '2026-01-01')],
@@ -167,8 +173,38 @@ describe('남이 지어낸 링크의 단어', () => {
     r.members[0]!.name = '가람\n총무'
     r.title = '등산\u202e방'
     const back = open(hashOf(r))
-    expect([back.title, back.members[0]!.name]).toEqual(['등산 방', '가람 총무'])
+    expect([back.title, back.members[0]!.name]).toEqual(['등산방', '가람 총무'])
   })
+})
+
+test('이름을 가렸다는 링크는 가리기가 만드는 모양일 때만 연다', () => {
+  const hidden = unforge(hashOf(anonymize(makeReport(30))))
+  expect(readShareLink(forge(hidden))).toHaveProperty('report.anonymous', true)
+  const tamper: ((a: any[]) => void)[] = [
+    (a) => (a[0] = '긴급 공지: 당첨금 수령'),
+    (a) => (a[6][0][0] = '관리자_공지(bit.ly/x)'),
+    (a) => (a[6][0][0] = '야식왕 A'), // 그 사람의 칭호가 아니다
+    (a) => (a[6][0][0] = '수다왕 A 010-0000-0000'),
+  ]
+  for (const f of tamper) {
+    const copy = structuredClone(hidden) as any[]
+    f(copy)
+    expect(readShareLink(forge(copy)), String(f)).toEqual({ error: 'link-broken' })
+  }
+})
+
+test('보이지 않는 글자는 파일과 링크에서 같은 규칙으로 정리한다', () => {
+  const dirty = ['\u3164', '가\u200b람', '나\u200f래', `다온${'\u0301'.repeat(20)}`, '👨\u200d👩\u200d👧 라\u200d움', '\u1112\u1161\u11ab']
+  const clean = ['이름 없음', '가람', '나래', '다온\u0301\u0301\u0301', '👨\u200d👩\u200d👧 라움', '한']
+  const link = unforge(hashOf(makeReport(6))) as any[]
+  link[0] = '등산\u200b방\u3164'
+  link[6][0] = dirty
+  expect(open(forge(link)).members.map((m) => m.name)).toEqual(clean)
+  expect(open(forge(link)).title).toBe('등산방')
+  const lines = [...dirty, '나쁜\u202e사람'].map((name, i) => `2026-04-16 09:0${i}:00,"${name}","안녕\u202e\u3164\n하세요${'\u0301'.repeat(9)}"`)
+  const chat = parseFiles([{ name: 'a.csv', bytes: strToU8(`Date,User,Message\n${lines.join('\n')}`) }])
+  expect(chat.users).toEqual([...clean, '나쁜사람'])
+  expect(chat.messages[0]!.text).toBe('안녕\n하세요\u0301\u0301\u0301')
 })
 
 describe('이름 가리기', () => {

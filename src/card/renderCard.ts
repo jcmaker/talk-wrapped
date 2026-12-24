@@ -1,15 +1,16 @@
 import type { Report, ToneId } from '../core/types.ts'
+import { loadContentFonts } from '../fonts.ts'
 import { SITE_HOST } from '../site.ts'
 import { TONES } from '../ui/tones.ts'
 import { cardModel, HEIGHT, layoutCard, type Cell, type Ratio, type Rect } from './layout.ts'
-import { loadFonts, Painter } from './paint.ts'
+import { Painter } from './paint.ts'
 
 /** 칸 순서대로의 색. 반전·강조·민무늬의 대비로 크기 차이를 더 벌린다 */
 const FILLS = ['invert', 'accent', 'plain', 'plain', 'plain', 'invert', 'plain'] as const
 
 export async function renderCard(report: Report, tone: ToneId, ratio: Ratio): Promise<Blob> {
   const model = cardModel(report)
-  await loadFonts(JSON.stringify(model))
+  await loadContentFonts()
   const p = new Painter(HEIGHT[ratio], TONES[tone])
   const { bg, fg, accent, onAccent } = p.tone
   const at = layoutCard(ratio, model.cells.length)

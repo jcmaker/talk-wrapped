@@ -1,0 +1,220 @@
+import { expect, type Page, test } from './test.ts'
+
+const story = (page: Page) => page.getByRole('region', { name: 'Talk Wrapped' })
+const done = (page: Page) => page.getByRole('heading', { name: '결산 카드가 나왔어요' })
+const card = (page: Page) => page.getByRole('region', { name: '카드 미리보기' }).getByRole('img')
+
+/** 랜딩에 없는 글자로만 된 합성 대화 */
+interface Chat { title: string; names: [string, string]; word: string; long: string }
+const A: Chat = { title: '판교 쀍쀍모임', names: ['홍길똠', '윤쟁뷁'], word: '뚧훍', long: '똠방각하 펲시콜라 찦차 쑛다리 햏자' }
+const B: Chat = { title: '龍山 ЖЩ ñandú', names: ['Zoë Q', '佐藤'], word: 'żółw', long: 'Ωμέγα ザジズ 漢字만 있는 글 ẞ €' }
+const upload = (page: Page, { title, names, word, long }: Chat) => {
+  const lines = Array.from({ length: 12 }, (_, i) => `2026년 4월 16일 오전 9:${10 + i}, ${names[i % 2]} : ${i === 5 ? long.repeat(3) : `${word} ㅋㅋㅋ`}`)
+  const text = `${title} 님과 카카오톡 대화\n저장한 날짜 : 2026년 12월 1일 오후 1:00\n\n${lines.join('\n')}`
+  return page.locator('input[type=file]').first().setInputFiles({ name: 'talk.txt', mimeType: 'text/plain', buffer: Buffer.from(text) })
+}
+/** 스토리 전 장, 카드 두 비율, 이름 가리기, 링크 만들기까지 */
+async function walk(page: Page): Promise<string> {
+  await expect(story(page)).toBeVisible()
+  for (let i = 0; i < 25 && !(await done(page).isVisible()); i++) {
+    await page.waitForTimeout(60) // 장마다 실제로 그리게 둔다
+    await page.keyboard.press('ArrowRight')
+  }
+  await expect(card(page)).toBeVisible()
+  await page.getByText('정사각 1:1').click()
+  await expect(card(page)).toHaveAttribute('height', '1080')
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void (document.documentElement.dataset.copied = t) } })
+  })
+  await page.getByRole('button', { name: '링크 복사' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '링크 복사' }).click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.getByRole('switch', { name: '이름 가리기' }).click()
+  await expect(card(page)).toHaveAttribute('alt', /수다왕 A/)
+  await page.waitForTimeout(300)
+  return (await page.locator('html').getAttribute('data-copied'))!
+}
+const paths = (page: Page) => {
+  const got: string[] = []
+  page.on('request', (r) => {
+    const url = new URL(r.url())
+    if (url.protocol.startsWith('http')) got.push(`${r.method()} ${url.pathname}${url.search}`)
+  })
+  return got
+}
+/** 첫 화면이 나머지 코드와 글꼴을 받아 둘 때까지 */
+const warmed = async (page: Page) => {
+  await expect
+    .poll(() => page.evaluate(() => [...document.fonts].filter((f) => f.family.includes('Full') && f.status === 'loaded').length), { timeout: 15_000 })
+    .toBe(2)
+  await page.waitForLoadState('networkidle')
+}
+
+test('글자가 전혀 다른 두 대화를 올려도 요청은 똑같다', async ({ browser, baseURL, live }) => {
+  test.setTimeout(90_000)
+  const fresh = async () => {
+    const context = await browser.newContext({ baseURL })
+    if (live) await context.route('**/e', (route) => route.fulfill({ status: 204 }))
+    return context
+  }
+  const links: string[] = []
+  const warm: string[][] = []
+  const cold: string[][] = []
+  for (const chat of [A, B]) {
+    const context = await fresh()
+    const page = await context.newPage()
+    await page.goto('/')
+    await warmed(page)
+    const got = paths(page)
+    await upload(page, chat)
+    links.push(await walk(page))
+    warm.push(got)
+    await context.close()
+
+    // 다 받기 전에 올려도 부르는 글꼴은 같다
+    const early = await fresh()
+    const first = await early.newPage()
+    await first.goto('/')
+    await first.evaluate(() => document.fonts.ready)
+    const rest = paths(first)
+    await upload(first, chat)
+    await walk(first)
+    cold.push(rest.filter((p) => p.includes('.woff2')).toSorted())
+    await early.close()
+  }
+  expect(warm[0]).toEqual(['POST /e', 'POST /e', 'POST /e'])
+  expect(warm[1]).toEqual(warm[0])
+  expect(cold[1]).toEqual(cold[0])
+  expect(cold[0]!.length).toBeLessThanOrEqual(2)
+
+  // 공유 링크도 대화에서 나온 글자다
+  const opened: string[][] = []
+  for (const link of links) {
+    const context = await fresh()
+    const page = await context.newPage()
+    const got = paths(page)
+    await page.goto(link)
+    await expect(story(page)).toBeVisible()
+    for (let i = 0; i < 25 && !(await done(page).isVisible()); i++) {
+      await page.waitForTimeout(60)
+      await page.keyboard.press('ArrowRight')
+    }
+    await expect(card(page)).toBeVisible()
+    opened.push(got.filter((p) => p.includes('.woff2')).toSorted())
+    await context.close()
+  }
+  expect(opened[1]).toEqual(opened[0])
+  // WebKit은 글자를 그리기도 전에 기본 글꼴의 라틴 조각 하나를 부른다. 어느 링크든 같다
+  expect(opened[0]!.length).toBeLessThanOrEqual(3)
+})
+
+test('글꼴까지 받아 둔 뒤에는 오프라인에서도 드문 글자가 제 글꼴로 나온다', async ({ page, context }) => {
+  await page.goto('/')
+  await warmed(page)
+  await context.setOffline(true)
+  await upload(page, A)
+  await walk(page)
+  const result = await page.evaluate(() => {
+    const draw = (font: string) => {
+      const c = document.createElement('canvas')
+      const ctx = c.getContext('2d', { willReadFrequently: true })!
+      ctx.font = font
+      ctx.fillText('똠쀍뷁', 10, 100)
+      return ctx.getImageData(0, 0, 300, 150).data.join()
+    }
+    const system = draw('700 60px sans-serif')
+    return {
+      body: getComputedStyle(document.querySelector('main')!).fontFamily,
+      own: draw('700 60px "Pretendard Full", sans-serif') !== system,
+      failed: [...document.fonts].filter((f) => f.status === 'error').map((f) => f.family),
+    }
+  })
+  expect(result).toEqual({ body: expect.stringContaining('Pretendard Full'), own: true, failed: [] })
+})
+
+test('카카오톡 안: 확인하기 전에는 대화가 담긴 주소를 만들지 않는다', async ({ browser, baseURL, live }) => {
+  const context = await browser.newContext({ baseURL, userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36;KAKAOTALK 2610000' })
+  if (live) await context.route('**/e', (route) => route.fulfill({ status: 204 }))
+  // 앱 주소로 넘어가는 순간의 값을 적어 둔다
+  await context.addInitScript(() => {
+    const opened: string[] = ((window as any).opened = [])
+    ;(window as any).navigation?.addEventListener('navigate', (e: any) => {
+      if (e.destination.url.startsWith('kakaotalk:')) opened.push(decodeURIComponent(e.destination.url))
+    })
+  })
+  const page = await context.newPage()
+  await page.goto('/')
+  test.skip(!(await page.evaluate(() => 'navigation' in window)), '이 브라우저는 앱 주소로 넘어가는 값을 볼 수 없다')
+  await upload(page, A)
+  await expect(story(page)).toBeVisible()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await expect(card(page)).toBeVisible()
+  const opened = () => page.evaluate(() => (window as any).opened as string[])
+  await page.getByRole('button', { name: '다른 브라우저로 열기', exact: true }).click()
+  await expect.poll(opened).toHaveLength(1)
+  expect((await opened())[0]).toMatch(/^kakaotalk:\/\/web\/openExternal\?url=https?:\/\/[\w.:-]+\/$/)
+
+  await page.getByRole('button', { name: '링크 복사' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('홍길똠')
+  expect(await opened()).toHaveLength(1)
+  await dialog.getByRole('switch', { name: '이름 가리기' }).click()
+  await dialog.getByRole('button', { name: '이 결과를 다른 브라우저로 열기' }).click()
+  await expect.poll(opened).toHaveLength(2)
+  const other = await context.newPage()
+  await other.goto(`/${new URL((await opened())[1]!.split('?url=')[1]!).hash}`)
+  await expect(story(other)).toBeVisible()
+  expect(await other.locator('body').innerText()).not.toMatch(/홍길똠|윤쟁뷁|쀍/)
+  await context.close()
+})
+
+test('공유받은 결산은 첫 장에서 지어낼 수 있는 내용임을 밝힌다', async ({ page, context }) => {
+  await page.goto('/')
+  await upload(page, A)
+  const notice = '실제 대화인지는 확인할 수 없어요'
+  await expect(story(page)).toBeVisible()
+  await expect(page.getByText(notice)).toHaveCount(0)
+  const link = await walk(page)
+  for (const [width, height] of [[360, 640], [1280, 720]] as const) {
+    const other = await context.newPage()
+    await other.setViewportSize({ width, height })
+    await other.emulateMedia({ reducedMotion: 'reduce' })
+    await other.goto(link)
+    await expect(other.getByText(notice)).toBeInViewport({ ratio: 1 })
+    // 안내가 자리를 차지해도 마지막 줄이 잘리지 않는다
+    await expect(story(other).getByText('대화한 날')).toBeInViewport({ ratio: 1 })
+    await other.screenshot({ path: test.info().outputPath(`shared-${width}.png`) })
+    await other.close()
+  }
+})
+
+test('이름을 가린 뒤 카드를 그리지 못하면 앞 카드를 내린다', async ({ page }) => {
+  await page.goto('/')
+  await upload(page, A)
+  await expect(story(page)).toBeVisible()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await expect(card(page)).toHaveAttribute('alt', /홍길똠/)
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.toBlob = (done) => done(null)
+  })
+  await page.getByRole('switch', { name: '이름 가리기' }).click()
+  await expect(page.getByText('카드를 그리지 못했어요')).toBeVisible()
+  await expect(card(page)).toHaveCount(0)
+})
+
+test('계산이 끝나지 않으면 멈추고 알린다', async ({ page }) => {
+  // Worker에 일이 전해지지 않아 영영 답이 없다
+  await page.addInitScript(() => {
+    Worker.prototype.postMessage = () => {}
+  })
+  await page.clock.install()
+  await page.goto('/')
+  await upload(page, A)
+  await expect(page.getByRole('progressbar')).toBeAttached()
+  await page.clock.fastForward(89_000)
+  await expect(page.getByRole('progressbar')).toBeAttached()
+  await page.clock.fastForward(2000)
+  await expect(page.getByRole('heading', { name: '계산이 끝나지 않아요' })).toBeVisible()
+})

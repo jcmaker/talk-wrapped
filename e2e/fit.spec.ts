@@ -12,8 +12,9 @@ for (const [width, height] of [[360, 640], [390, 844], [412, 915], [1280, 720]] 
     for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight')
     const list = story.locator('ol')
     await expect(list).toContainText('정상')
-    await page.evaluate(() => document.fonts.load('100px "Gasoek One"', document.querySelector('ol')!.textContent))
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+    await page.evaluate(() => document.fonts.load('100px "Gasoek Full"', document.querySelector('ol')!.textContent))
+    // 글자가 찍히는 동안에는 크기가 다르다
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a instanceof CSSAnimation).map((a) => a.finished)))
     // scrollHeight에는 화면에 안 보이는 sr-only 글자도 들어가므로 단어 상자를 직접 잰다
     const { over, words } = await list.evaluate((el) => {
       const items = [...el.children].map((li) => li.getBoundingClientRect())

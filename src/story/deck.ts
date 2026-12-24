@@ -64,7 +64,7 @@ export function buildDeck(report: Report): Slide[] {
   const range = (r: { from: DateStr; to: DateStr }) => (r.from === r.to ? day(r.from) : `${day(r.from)} – ${day(r.to)}`)
 
   function opening(): Draft {
-    const room = report.anonymous || !report.title ? '우리 톡방' : clip(report.title, 18)
+    const room = report.title ? clip(report.title, 18) : '우리 톡방'
     const whose =
       size === 'solo' ? '혼자 채운' : size === 'duo' && !report.anonymous ? `${josa(first.name, '과/와')} ${second!.name}의` : `${room}의`
     return {

@@ -1,11 +1,14 @@
 import { AWARDS } from '../core/awards.ts'
-import type { Report } from '../core/types.ts'
+import type { AwardId, Report } from '../core/types.ts'
 import { PLAIN } from './plainWords.ts'
 
 /** 0→A … 25→Z, 26→AA */
 function letters(i: number): string {
   return (i >= 26 ? letters(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26))
 }
+
+/** anonymize()가 만드는 이름인가. 가렸다는 링크가 다른 글자를 싣고 오지 못하게 한다 */
+export const isAlias = (name: string, award: AwardId) => new RegExp(`^${AWARDS[award].title} [A-Z]{1,3}$`).test(name)
 
 /** 이름에서 단어로 새어 나올 수 있는 조각들: "김민지(회사)" → 김민지, 민지, 회사 */
 function nameParts(name: string): string[] {

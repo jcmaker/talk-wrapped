@@ -98,7 +98,14 @@ test('파일을 올린 뒤 나가는 것은 정적 파일과 정해진 이벤트
 
   await page.goto('/')
   await pick(page, 'mac.csv')
+  await expect(page.getByRole('button', { name: /2026/ })).toBeVisible()
+  // 대화 원문은 Worker에만 있다. Worker는 같은 출처로도 보내지 못한다(배포 컨테이너의 Caddyfile이 준 정책)
+  const [worker] = page.workers()
+  if (process.env.E2E_BASE_URL) expect(await worker!.evaluate((to) => fetch(to, { method: 'POST', body: 'x' }).then(() => 'sent', () => 'blocked'), `${origin}/e`)).toBe('blocked')
   await pickYear(page)
+  await expect(story(page)).toBeVisible()
+  // 연도까지 골랐으면 원문은 더 필요 없다. 쥐고 있던 Worker째 사라진다
+  await expect.poll(() => page.workers().length).toBe(0)
   await finishStory(page)
   await cardSize(page, 1080, 1920)
   await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '이미지 저장' }).click()])
@@ -132,12 +139,6 @@ test('파일을 올린 뒤 나가는 것은 정적 파일과 정해진 이벤트
     return { results, blocked: [...new Set(blocked)].toSorted() }
   })
   expect(leaks).toEqual({ results: ['blocked', 'blocked'], blocked: ['connect-src', 'img-src'] })
-  // 대화 원문은 Worker에만 있다. Worker는 같은 출처로도 보내지 못한다(배포 컨테이너의 Caddyfile이 준 정책)
-  if (process.env.E2E_BASE_URL) {
-    const [worker] = page.workers()
-    const own = await worker!.evaluate((to) => fetch(to, { method: 'POST', body: 'x' }).then(() => 'sent', () => 'blocked'), `${origin}/e`)
-    expect(own).toBe('blocked')
-  }
 })
 
 test('샘플·장 저장·링크 열기를 세고, 막히거나 추적 거부여도 그대로 돈다', async ({ page, context, browser, baseURL }) => {

@@ -1,12 +1,13 @@
 import type { Slide, Visual } from '../core/types.ts'
+import { loadContentFonts } from '../fonts.ts'
 import { SITE_HOST } from '../site.ts'
 import { TONES } from '../ui/tones.ts'
 import { HEIGHT, layoutSlide, SLIDE, withoutQuote, type Rect } from './layout.ts'
-import { loadFonts, Painter } from './paint.ts'
+import { Painter } from './paint.ts'
 
 export async function renderSlide(original: Slide): Promise<Blob> {
   const slide = withoutQuote(original)
-  await loadFonts(JSON.stringify(slide))
+  await loadContentFonts()
   const p = new Painter(HEIGHT['9:16'], TONES[slide.tone])
   const { fg } = p.tone
   p.backdrop('결산')

@@ -7,15 +7,6 @@ interface TextOptions { size: number; color: string; face?: Face; align?: 'left'
 
 const fontOf = (face: Face, size: number) => (face === 'display' ? `400 ${size}px ${FONT_DISPLAY}` : `700 ${size}px ${FONT_BODY}`)
 
-/** 코드에 박힌 문구. 데이터에서 온 글자와 함께 필요한 글꼴 조각을 부른다 */
-const FIXED = 'Talk Wrapped.com톡 연말결산완료총 메시지개많이적게외명번이나주고받음월화수목금토일시자ㅋㅎ0123456789%,.…×·+-'
-
-/** unicode-range로 쪼개진 글꼴이라 실제로 쓸 글자를 넘겨야 조각이 온다. 실패하면 대체 글꼴로 그린다 */
-export async function loadFonts(text: string) {
-  const all = text + FIXED
-  await Promise.allSettled([document.fonts.load('400 100px "Gasoek One"', all), document.fonts.load('700 40px "Pretendard Variable"', all)])
-}
-
 export class Painter {
   readonly canvas = document.createElement('canvas')
   readonly ctx: CanvasRenderingContext2D
@@ -115,6 +106,16 @@ export class Painter {
   }
 
   toBlob(): Promise<Blob> {
-    return new Promise((resolve, reject) => this.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('canvas-blob'))), 'image/png'))
+    return new Promise((resolve, reject) => {
+      // Chromium은 toBlob을 프레임 사이 쉬는 틈에 돌린다. 화면이 멈춰 있으면 틈이 오지 않아 6~7초를 기다리므로 프레임을 계속 부른다
+      let frame = requestAnimationFrame(function beat() {
+        frame = requestAnimationFrame(beat)
+      })
+      this.canvas.toBlob((b) => {
+        cancelAnimationFrame(frame)
+        if (b) resolve(b)
+        else reject(new Error('canvas-blob'))
+      }, 'image/png')
+    })
   }
 }

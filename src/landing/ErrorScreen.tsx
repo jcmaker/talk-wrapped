@@ -8,7 +8,7 @@ import { ExportGuide } from './ExportGuide.tsx'
 import { useFilePicker } from './useFilePicker.tsx'
 
 export interface ErrorScreenProps {
-  code: ParseErrorCode | ShareErrorCode | 'crash'
+  code: ParseErrorCode | ShareErrorCode | 'crash' | 'too-slow'
   onFiles: (files: File[]) => void
   onHome: () => void
 }
@@ -43,6 +43,11 @@ const COPY: Record<ErrorScreenProps['code'], { title: string; why: string; next:
     title: '장부가 너무 두꺼워요',
     why: '한 번에 처리할 수 있는 크기를 넘었습니다.',
     next: '한 톡방의 파일만 골랐는지 확인하고, 사진과 동영상을 뺀 ‘텍스트 메시지만’으로 다시 내보내 주세요.',
+  },
+  'too-slow': {
+    title: '계산이 끝나지 않아요',
+    why: '파일이 이 기기에 너무 크거나, 일부러 계산이 오래 걸리게 만든 파일일 수 있어서 멈췄습니다. 대화는 어디에도 전송되지 않았습니다.',
+    next: '직접 내보낸 파일이 맞는지 확인하고, 맞다면 PC에서 열어 보세요.',
   },
   crash: {
     title: '계산하다 멈췄어요',

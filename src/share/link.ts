@@ -1,7 +1,9 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
 import { nameParts, showable } from '../core/aggregate/words.ts'
 import { AWARD_IDS } from '../core/awards.ts'
+import { cleanLine, NO_NAME } from '../core/text.ts'
 import type { Member, Report, WordCount } from '../core/types.ts'
+import { isAlias } from './anonymize.ts'
 import { PLAIN } from './plainWords.ts'
 
 export type ShareErrorCode =
@@ -59,9 +61,8 @@ function trim(r: Report): Report {
 }
 
 const day = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
-/** 읽을 때 거절하는 글자. 만들 때 미리 빼서 우리가 만든 링크를 우리가 못 여는 일을 막는다 */
-const UNSAFE = /[\p{Cc}\u2028-\u202e\u2066-\u2069]/gu
-const clean = (s: string, max: number) => s.replace(UNSAFE, ' ').slice(0, max)
+/** 우리가 만든 링크에는 나올 수 없는 글자. 들어 있으면 누가 손댄 것이다 */
+const UNSAFE = /[\p{Cc}\u2028-\u202e\u2066-\u2069]/u
 const words = (ws: WordCount[]) => [ws.map((w) => w.text), ws.map((w) => w.count)]
 
 function pack(full: Report): unknown[] {
@@ -69,7 +70,7 @@ function pack(full: Report): unknown[] {
   const from = day(r.from)
   const { streak, silence, longest } = r.records
   return [
-    clean(r.title, 60),
+    cleanLine(r.title, 60),
     r.anonymous ? 1 : 0,
     r.year,
     from,
@@ -77,7 +78,7 @@ function pack(full: Report): unknown[] {
     TOTALS.map((k) => r.totals[k]),
     // 열 단위로 모으면 비슷한 숫자가 붙어 더 잘 압축된다
     [
-      r.members.map((m) => clean(m.name, 40)),
+      r.members.map((m) => cleanLine(m.name, 40) || NO_NAME),
       r.members.map((m) => m.messages),
       ...METRICS.map((k) => r.members.map((m) => m[k])),
       r.members.map((m) => m.replySec),
@@ -131,10 +132,10 @@ function int(v: unknown, max = 1e9, min = 0): number {
   return v
 }
 const ints = (v: unknown, min: number, max = min) => arr(v, min, max).map((x) => int(x))
-function str(v: unknown, max: number, min = 1): string {
-  // 제어문자·양방향 덮어쓰기 문자로 화면을 속이는 이름을 막는다
-  must(typeof v === 'string' && v.length >= min && v.length <= max && v.search(UNSAFE) < 0)
-  return v
+/** 파일을 읽을 때와 같은 규칙으로 정리한다. 길이는 만들 때처럼 글자(코드 포인트)로 센다 */
+function str(v: unknown, max: number): string {
+  must(typeof v === 'string' && [...v].length <= max && !UNSAFE.test(v))
+  return cleanLine(v, max)
 }
 const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
 const date = (d: number) => new Date(d * 86_400_000).toISOString().slice(0, 10)
@@ -161,11 +162,11 @@ function unpack(raw: unknown): Report {
     const reply = cell(base)
     const award = AWARD_IDS[int(cell(base + 3), AWARD_IDS.length - 1)]!
     return {
-      name: str(cell(0), 40),
+      name: str(cell(0), 40) || NO_NAME,
       messages: int(cell(1), totals.messages),
       ...metrics,
       replySec: reply === null ? null : int(reply),
-      word: cell(base + 1) === 0 ? null : { text: str(cell(base + 1), 40), count: int(cell(base + 2)) },
+      word: cell(base + 1) === 0 ? null : { text: str(cell(base + 1), 40), count: int(cell(base + 2), totals.messages, 1) },
       award: { id: award, value: int(cell(base + 4)) },
     }
   })
@@ -205,11 +206,16 @@ function unpack(raw: unknown): Report {
   }
   const long = pair2(longest)
   const anonymous = int(anon, 1) === 1
+  const roomTitle = str(title, 60)
+  // 가렸다는 링크는 가리기가 만드는 모양 그대로여야 한다
+  must(!anonymous || (roomTitle === '' && members.every((m) => isAlias(m.name, m.award.id))))
+  const uses = ints(counts, texts.length)
+  must(uses.every((c, i) => c >= 1 && (i === 0 || c <= uses[i - 1]!)))
   // 링크는 누구나 지어낼 수 있다. 파일을 분석할 때와 같은 단어 필터를 지나게 한다
   const names = nameParts(members.map((m) => m.name))
   const fine = (w: WordCount) => showable(w.text, names) && (!anonymous || PLAIN.has(w.text))
   return {
-    title: str(title, 60, 0),
+    title: roomTitle,
     anonymous,
     year: y,
     from: date(from),
@@ -221,7 +227,7 @@ function unpack(raw: unknown): Report {
     months,
     hours,
     weekdays,
-    words: texts.map((w, i) => ({ text: str(w, 40), count: int(counts[i]) })).filter(fine),
+    words: texts.map((w, i) => ({ text: str(w, 40), count: uses[i]! })).filter(fine),
     longestLaugh: pair2(laugh),
     records: {
       streak: { from: at(streakAt), to: date(from + (streakAt as number) + days - 1), days },

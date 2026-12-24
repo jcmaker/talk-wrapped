@@ -2,6 +2,20 @@
 @import '@fontsource/gasoek-one/index.css';
 @import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 
+/* 대화에서 나온 글자를 그리는 통짜 글꼴. 쪼갠 글꼴로 그리면 어떤 글자가 나왔는지가 파일 요청에 드러난다(src/fonts.ts) */
+@font-face {
+  font-family: 'Gasoek Full';
+  font-weight: 400;
+  font-display: swap;
+  src: url('../node_modules/@fontsource/gasoek-one/files/gasoek-one-korean-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Pretendard Full';
+  font-weight: 45 920;
+  font-display: swap;
+  src: url('../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2') format('woff2');
+}
+
 /*
  * 디자인 콘셉트: "연말 결산 장부". 색은 한 화면에 판 하나(단색 배경), 글자는 활판처럼 굵게.
  * 회계 장부의 언어를 쓴다 — 점선 리더(....), 합계 아래 두 줄 밑줄, 붉은 결산 도장.
@@ -14,17 +28,23 @@
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-ink: #16172b; /* 대화상자 뒤 배경. ::backdrop은 구형 브라우저에서 변수를 물려받지 못해 값으로 둔다 */
-  --font-display: 'Gasoek One', 'Pretendard Variable', sans-serif;
-  --font-sans: 'Pretendard Variable', -apple-system, 'Apple SD Gothic Neo', sans-serif;
+  --font-display: var(--display);
+  --font-sans: var(--body);
   --ease-press: cubic-bezier(0.2, 0.9, 0.2, 1);
 }
 
 @layer base {
   :root {
+    --display: 'Gasoek One', 'Pretendard Variable', sans-serif;
+    --body: 'Pretendard Variable', -apple-system, 'Apple SD Gothic Neo', sans-serif;
     --bg: #3141a4;
     --fg: #f3ede1;
     --accent: #efafc6;
     --on-accent: #16172b;
+  }
+  .content-fonts {
+    --display: 'Gasoek Full', 'Pretendard Full', sans-serif;
+    --body: 'Pretendard Full', -apple-system, 'Apple SD Gothic Neo', sans-serif;
   }
   html {
     background: var(--bg);
