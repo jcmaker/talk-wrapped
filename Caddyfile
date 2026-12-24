@@ -34,7 +34,8 @@
 	}
 
 	handle {
-		header Cache-Control "no-cache"
+		# no-transform: 앞단 프록시(Cloudflare)가 HTML에 분석 스크립트를 끼워 넣지 못하게 한다
+		header Cache-Control "no-cache, no-transform"
 		try_files {path} /index.html
 		file_server {
 			precompressed br gzip
