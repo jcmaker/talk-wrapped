@@ -37,9 +37,9 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
         <section style={toneStyle('blue')} className={`${PLATE} flex min-h-[calc(100svh-1.5rem)] flex-col pb-5 lg:pb-12`}>
           {inApp && <InAppNotice app={inApp} />}
           <p className="flex items-baseline gap-2 pt-4 text-sm font-bold lg:pt-8 lg:text-base">
-            톡 연말결산
+            Talk Wrapped
             <span aria-hidden="true" className="ledger-leader" />
-            2026년분
+            우리 톡방 연말결산
           </p>
           <div className="flex grow flex-col lg:grid lg:grid-cols-[1fr_22rem] lg:items-end lg:gap-12">
             <h1 className="my-auto pt-3 font-display lg:my-0 lg:pt-0">

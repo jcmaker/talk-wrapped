@@ -1,4 +1,4 @@
-# 톡 연말결산 (talk-wrapped)
+# Talk Wrapped — 우리 톡방 연말결산
 
 메신저 "대화 내보내기" 파일을 올리면 그 톡방의 1년을 스토리로 돌려보고 카드로 저장하는 정적 웹 서비스.
 카카오와 무관한 비공식 서비스다.
@@ -62,4 +62,15 @@ node scripts/check-server.mjs https://발급된-도메인
 ```
 
 GitHub 연동으로 배포하려면 대시보드에서 서비스에 저장소의 `main`을 연결한다. 추가 설정은 없다.
-도메인을 바꾸면 OG 주소가 빌드 때 박히므로 다시 배포한다.
+
+### 기준 주소
+
+빌드 값 `VITE_SITE_URL` 하나로 바꾼다. 빌드 때 박히므로 바꾸면 다시 배포한다.
+
+| | 비움(기본) | 값을 줌 |
+|---|---|---|
+| canonical, `og:url`, 카드 워터마크 | `https://talkwrapped.com` | 그 주소 |
+| 공유 링크 | 지금 열린 주소 | 그 주소 |
+| `og:image` | Railway가 발급한 도메인 | 그 주소 |
+
+`talkwrapped.com`을 연결한 뒤에는 서비스 변수로 `VITE_SITE_URL=https://talkwrapped.com`을 넣고 다시 배포한다.

@@ -125,7 +125,7 @@ export default function Story({ deck, onDone, onExit, onSaveSlide }: StoryProps)
         ref={stage}
         tabIndex={-1}
         aria-roledescription="스토리"
-        aria-label="톡 연말결산"
+        aria-label="Talk Wrapped"
         className="flex h-dvh w-full max-w-[max(56dvh,24.5rem)] flex-col overflow-hidden border-fg px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] outline-none sm:border-x-[6px] sm:border-double"
       >
         <div aria-hidden="true" className="flex shrink-0 gap-1">

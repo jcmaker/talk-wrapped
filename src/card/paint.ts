@@ -8,7 +8,7 @@ interface TextOptions { size: number; color: string; face?: Face; align?: 'left'
 const fontOf = (face: Face, size: number) => (face === 'display' ? `400 ${size}px ${FONT_DISPLAY}` : `700 ${size}px ${FONT_BODY}`)
 
 /** 코드에 박힌 문구. 데이터에서 온 글자와 함께 필요한 글꼴 조각을 부른다 */
-const FIXED = '톡 연말결산완료총 메시지개많이적게외명번이나주고받음월화수목금토일시자ㅋㅎ0123456789%,.…×·+-'
+const FIXED = 'Talk Wrapped.com톡 연말결산완료총 메시지개많이적게외명번이나주고받음월화수목금토일시자ㅋㅎ0123456789%,.…×·+-'
 
 /** unicode-range로 쪼개진 글꼴이라 실제로 쓸 글자를 넘겨야 조각이 온다. 실패하면 대체 글꼴로 그린다 */
 export async function loadFonts(text: string) {

@@ -3,9 +3,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# Railway가 서비스 도메인을 빌드 인자로 넣어 준다. OG 이미지의 절대 주소에 쓴다.
+# 기준 주소(선택)와 Railway가 넣어 주는 서비스 도메인. 쓰임은 vite.config.ts 참고
+ARG VITE_SITE_URL
 ARG RAILWAY_PUBLIC_DOMAIN
-RUN VITE_SITE_URL=${RAILWAY_PUBLIC_DOMAIN:+https://$RAILWAY_PUBLIC_DOMAIN} npm run build
+RUN npm run build
 
 FROM caddy:2-alpine
 COPY Caddyfile /etc/caddy/Caddyfile

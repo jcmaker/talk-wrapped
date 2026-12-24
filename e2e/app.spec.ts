@@ -6,7 +6,7 @@ const fixture = (name: string) => `tests/fixtures/${name}`
 const SECRET_NAMES = ['김민준', '박서연', '이도윤', '최하은']
 
 const pick = (page: Page, ...files: string[]) => page.locator('input[type=file]').first().setInputFiles(files.map(fixture))
-const story = (page: Page) => page.getByRole('region', { name: '톡 연말결산' })
+const story = (page: Page) => page.getByRole('region', { name: 'Talk Wrapped' })
 const card = (page: Page) => page.getByRole('region', { name: '카드 미리보기' }).getByRole('img')
 
 /** 끝까지 넘기며 본 장의 제목을 모은다 */
@@ -146,6 +146,8 @@ test('공유 링크: 파일 없이 같은 결산이 열리고 랜딩으로 이�
   await pickYear(page)
   const original = await finishStory(page)
   const link = await copyLink(page)
+  // 도메인을 연결하기 전에도 링크는 지금 열린 주소에서 열려야 한다
+  expect(new URL(link).origin).toBe(new URL(page.url()).origin)
   test.info().annotations.push({ type: '링크 길이', description: String(link.length) })
 
   const other = await context.newPage()

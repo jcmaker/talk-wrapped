@@ -7,7 +7,7 @@ for (const [width, height] of [[360, 640], [390, 844], [412, 915], [1280, 720]] 
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')
     await page.getByRole('button', { name: '샘플로 체험하기' }).click()
-    const story = page.getByRole('region', { name: '톡 연말결산' })
+    const story = page.getByRole('region', { name: 'Talk Wrapped' })
     await expect(story).toBeVisible()
     for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight')
     const list = story.locator('ol')

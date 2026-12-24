@@ -24,7 +24,7 @@ test.each(['mac.csv', 'windows.txt', 'android.txt', 'ios.txt'])('%s: 파일 → 
 test('샘플 톡방도 링크로 왕복한다', () => {
   const r = buildReport(sampleChat(), 2026)!
   expect(reopen(r)).toEqual({ report: noQuote(r) })
-  console.log('샘플 링크 길이', makeShareLink(r, 'https://talk-wrapped.up.railway.app').length)
+  console.log('샘플 링크 길이', makeShareLink(r, 'https://talkwrapped.com').length)
 })
 
 test('"왕" 칭호는 스토리가 말하는 1등에게만 간다', () => {

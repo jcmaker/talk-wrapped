@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Report, ToneId } from '../core/types.ts'
 import { makeShareLink } from '../share/link.ts'
+import { shareOrigin } from '../site.ts'
 import { Button } from '../ui/Button.tsx'
 import { TONES, toneStyle } from '../ui/tones.ts'
 import { cardModel, cardSummary, HEIGHT, WIDTH, type Ratio } from './layout.ts'
@@ -26,7 +27,7 @@ const FOCUS = 'has-focus-visible:outline-3 has-focus-visible:outline-offset-3 ha
 
 const tryLink = (report: Report) => {
   try {
-    return makeShareLink(report, location.origin)
+    return makeShareLink(report, shareOrigin())
   } catch {
     return null
   }

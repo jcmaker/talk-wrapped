@@ -27,7 +27,7 @@ test('10만 메시지를 메인 스레드를 막지 않고 처리한다', async 
   })
   const start = Date.now()
   await page.locator('input[type=file]').first().setInputFiles(big)
-  await expect(page.getByRole('region', { name: '톡 연말결산' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('region', { name: 'Talk Wrapped' })).toBeVisible({ timeout: 30_000 })
   const total = Date.now() - start
   const { gap, steps } = await page.evaluate(() => ({ gap: Math.round(Math.max(...window.gaps)), steps: window.progress.size }))
   console.log(`[${info.project.name}] 10만 메시지: 업로드→첫 장 ${total}ms, 가장 긴 프레임 간격 ${gap}ms, 진행률 단계 ${steps}`)

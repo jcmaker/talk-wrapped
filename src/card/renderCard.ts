@@ -1,4 +1,5 @@
 import type { Report, ToneId } from '../core/types.ts'
+import { SITE_HOST } from '../site.ts'
 import { TONES } from '../ui/tones.ts'
 import { cardModel, HEIGHT, layoutCard, type Cell, type Ratio, type Rect } from './layout.ts'
 import { loadFonts, Painter } from './paint.ts'
@@ -18,13 +19,15 @@ export async function renderCard(report: Report, tone: ToneId, ratio: Ratio): Pr
   if (tall) p.backdrop(model.year)
 
   // 머리줄
-  p.text('톡 연말결산', at.head.x, at.head.y + 4, { size: tall ? 44 : 36, color: fg })
-  p.text(model.period, at.head.x + at.head.w, at.head.y + 8, { size: small, color: fg, align: 'right' })
+  const brand = tall ? 42 : 32
+  p.text('Talk Wrapped', at.head.x, at.head.y, { size: brand, color: fg })
+  p.text(SITE_HOST, at.head.x + at.head.w, at.head.y + p.inkHeight(brand) - p.inkHeight(small), { size: small, color: fg, align: 'right' })
   p.rect({ ...at.head, y: at.head.y + at.head.h - 6, h: 6 }, fg)
 
   // 톡방 이름 + 도장
   const headingH = small + 14
   p.text(model.heading, at.title.x, at.title.y + 4, { size: small + 4, color: fg })
+  p.text(model.period, at.title.x + p.measure('body')(model.heading, small + 4) + 24, at.title.y + 6, { size: small, color: fg })
   p.fit(model.title, { ...at.title, y: at.title.y + headingH, h: at.title.h - headingH }, { max: tall ? 118 : 84, min: tall ? 60 : 48, color: fg })
   p.stamp(at.stamp)
 

@@ -1,4 +1,5 @@
 import type { Slide, Visual } from '../core/types.ts'
+import { SITE_HOST } from '../site.ts'
 import { TONES } from '../ui/tones.ts'
 import { HEIGHT, layoutSlide, SLIDE, type Rect } from './layout.ts'
 import { loadFonts, Painter } from './paint.ts'
@@ -38,7 +39,8 @@ export async function renderSlide(slide: Slide): Promise<Blob> {
     p.ctx.restore()
   }
   p.rect({ ...at.foot, h: 6 }, fg)
-  p.text('톡 연말결산', at.foot.x, at.foot.y + 20, { size: 34, color: fg })
+  p.text('Talk Wrapped', at.foot.x, at.foot.y + 20, { size: 34, color: fg })
+  p.text(SITE_HOST, at.foot.x + at.foot.w, at.foot.y + 20, { size: 34, color: fg, align: 'right' })
   return p.toBlob()
 }
 
@@ -139,9 +141,9 @@ function drawVisual(p: Painter, v: Visual, r: Rect) {
         const tagW = Math.min(box.w * 0.4, p.measure('display')(row.tag, 58))
         p.fit(row.tag, { ...inner, w: tagW }, { max: 58, min: 28, color: accent })
         const right = { ...inner, x: box.x + tagW + 40, w: box.w - tagW - 40 }
-        const noteH = Math.min(40, inner.h * 0.38)
+        const noteH = row.note ? Math.min(40, inner.h * 0.38) : -8 // 설명이 없으면 이름이 칸 전체를 쓴다
         p.fit(row.name, { ...right, h: inner.h - noteH - 8 }, { max: 56, min: 30, color: fg, face: 'body', align: 'right' })
-        p.fit(row.note, { ...right, y: right.y + right.h - noteH, h: noteH }, { max: 32, min: 24, color: fg, face: 'body', align: 'right' })
+        if (row.note) p.fit(row.note, { ...right, y: right.y + right.h - noteH, h: noteH }, { max: 32, min: 24, color: fg, face: 'body', align: 'right' })
         p.rect({ ...box, y: box.y + box.h - 3, h: 3 }, fg)
       })
       if (more > 0) p.text(`외 ${more}명`, r.x + r.w, r.y + r.h - 38, { size: 32, color: fg, align: 'right' })

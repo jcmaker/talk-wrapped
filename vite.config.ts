@@ -11,8 +11,13 @@ const securityHeaders = Object.fromEntries(
     .filter(([name]) => name !== 'Strict-Transport-Security'),
 )
 
-// OG 이미지는 절대 주소가 필요하다. Railway 빌드에서는 발급된 도메인이 들어온다 (Dockerfile 참고).
-process.env.VITE_SITE_URL ??= ''
+// 기준 주소는 VITE_SITE_URL 하나로 바꾼다(src/site.ts). 비우면 canonical·워터마크는 확정 도메인, 공유 링크는 현재 주소를 쓴다.
+// OG 이미지는 실제로 열리는 절대 주소여야 하므로 도메인을 연결하기 전에는 Railway가 준 도메인을 쓴다.
+const { VITE_SITE_URL, RAILWAY_PUBLIC_DOMAIN } = process.env
+const site = VITE_SITE_URL ? new URL(VITE_SITE_URL).origin : ''
+process.env.VITE_SITE_URL = site
+process.env.VITE_HOME_URL = site || 'https://talkwrapped.com'
+process.env.VITE_IMAGE_URL = site || (RAILWAY_PUBLIC_DOMAIN ? `https://${RAILWAY_PUBLIC_DOMAIN}` : '')
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
