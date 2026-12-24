@@ -4,16 +4,15 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { analyzed, track } from '../src/events.ts'
 import { createCounter } from '../server/counter.ts'
-import { buckets, page, parseTestDays, type Row } from '../server/stats.ts'
 
 let server: Server
 let base: string
 const file = () => join(mkdtempSync(join(tmpdir(), 'counter-')), 'counts.db')
-async function start(db: string) {
-  server = createServer(createCounter(db, 'secret'))
+async function start(db: string, tests?: string) {
+  server = createServer(createCounter(db, 'secret', tests))
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 }
@@ -53,7 +52,7 @@ test('통계는 비밀번호가 있어야 보이고 표·JSON·CSV로 준다', a
   const bad = ['', 'Basic', `Basic ${btoa('any:wrong')}`, 'Bearer', 'Bearer x', `Weird ${btoa('any:secret')}`, `Basic ${btoa('secret')}`, 'Bearer secret x']
   expect(await Promise.all(bad.map(async (auth) => (await stats('', auth)).status))).toEqual(bad.map(() => 401))
   expect((await stats('', 'Bearer secret')).status).toBe(200)
-  expect(await (await stats('')).text()).toContain('<dt>방문</dt><dd><strong>1</strong>')
+  expect(await (await stats('')).text()).toContain('<li>방문 <b>1</b></li>')
   expect(await (await stats('?format=csv')).text()).toMatch(/^day,event,count\n\d{4}-\d\d-\d\d,visit,1$/)
 })
 
@@ -108,91 +107,34 @@ test('추적 거부를 켜면 보내지 않고, 전송이 막혀도 예외가 �
   expect(() => track('visit')).not.toThrow()
 })
 
-describe('통계 화면', () => {
-  const row = (day: string, event: string, n: number): Row => ({ day, event, n })
-  const rows = [
-    row('2026-12-25', 'visit', 1000),
-    row('2026-12-26', 'visit', 100),
-    row('2026-12-26', 'analyze_done', 40),
-    row('2026-12-26', 'analyze_done:mac', 30),
-    row('2026-12-26', 'analyze_done:ios', 10),
-    row('2027-01-04', 'visit', 20),
-    row('2027-01-04', 'card_save', 3),
-    row('2027-01-04', 'slide_save', 4),
-    row('2027-01-10', 'visit', 5),
-  ]
-  const now = Date.parse('2027-01-10T00:30:00+09:00') // UTC로는 아직 9일이다
-  const tests = parseTestDays(' 2026-12-25, 2026-13-40, x,')
-  const read = (query: string) => {
-    const html = page(rows, new URLSearchParams(query), tests, now)
-    const hero = [...html.matchAll(/<dt>([^<]+)<\/dt><dd><strong>([\d,]+)<\/strong><span>최근 7일 <b>([\d,]+)<\/b><\/span><span>30일 <b>([\d,]+)/g)].map((m) => m.slice(1))
-    const foot = [...html.match(/<tfoot>.*<\/tfoot>/)![0].matchAll(/<td>([\d,]+)/g)].map((m) => m[1])
-    return { html, hero: Object.fromEntries(hero.map(([k, ...v]) => [k, v])), foot }
-  }
+test('통계 화면·CSV·JSON은 기본으로 전부 보여 주고, test=0이면 똑같이 테스트 날짜를 뺀다', async () => {
+  const db = file()
+  server.close()
+  await start(db, ' 2026-12-25,<b>,')
+  const store = new DatabaseSync(db)
+  const rows = [['2026-12-25', 'visit', 1000], ['2026-12-26', 'visit', 234], ['2026-12-26', 'card_save', 3], ['2026-12-26', 'slide_save', 4], ['2026-12-26', 'analyze_done:mac', 9]] as const
+  for (const r of rows) store.prepare('INSERT INTO counts VALUES (?, ?, ?)').run(...r)
+  store.close()
+  const text = async (q: string) => (await stats(q)).text()
 
-  test('누적과 최근 7일·30일은 한국 날짜로 세고, 테스트 날짜는 뺀다', () => {
-    const { html, hero } = read('')
-    expect(hero['방문']).toEqual(['125', '25', '125'])
-    expect(hero['카드·장 저장']).toEqual(['7', '7', '7'])
-    expect(html).toContain('2027.01.10 00:30:00 (KST)')
-    expect(html).toContain('테스트 날짜(2026.12.25)를 뺀 숫자')
-    expect(read('test=1').hero['방문']).toEqual(['1,125', '25', '1,125'])
-  })
-  test('기간을 고르면 그 아래 숫자만 바뀐다', () => {
-    expect(read('').foot).toEqual(['125', '40', '0', '7', '0', '0'])
-    expect(read('days=7').foot).toEqual(['25', '0', '0', '7', '0', '0'])
-    expect(read('from=2026-12-25&to=2026-12-26').foot).toEqual(['100', '40', '0', '0', '0', '0'])
-    expect(read('from=2026-12-26&to=2026-12-25&test=1').foot[0]).toBe('1,100') // 거꾸로 적어도 된다
-    expect(read('days=7').hero).toEqual(read('').hero)
-  })
-  test('전환 비율과 구간 분포', () => {
-    const { html } = read('')
-    expect(html).toContain('방문 대비 32% · 앞 단계 대비 32%')
-    expect(html).toMatch(/<b>Mac<\/b><span>30회 · 75%<\/span>/)
-  })
-  test('빈 날을 채우고, 길면 묶어도 합계가 같다', () => {
-    const range = (from: string, to: string) => buckets(rows, { from, to }, tests)
-    expect(range('2026-12-25', '2027-01-10').list).toHaveLength(17)
-    for (const [from, unit] of [['2026-12-25', '하루'], ['2026-09-01', '7일'], ['2024-05-03', '한 달']] as const) {
-      const { unit: got, list } = range(from, '2027-01-10')
-      expect(got).toBe(unit)
-      expect(list.reduce((s, b) => s + (b.total.visit ?? 0), 0)).toBe(1125)
-      expect(list.filter((b) => b.test)).toHaveLength(1)
-      expect([list[0]!.from, list.at(-1)!.to]).toEqual([from, '2027-01-10'])
-    }
-  })
-  test('기록이 없거나 주소가 이상해도 열리고, 주소의 값이 화면에 섞이지 않는다', () => {
-    expect(page([], new URLSearchParams(), new Set(), now)).toContain('조회 시각')
-    for (const q of ['from=<script>&to=x', 'days="><b>', 'from=9999-01-01&to=9999-12-31', 'from=0001-01-01&to=0001-01-02', 'from=2026-02-31']) {
-      const { html } = read(q)
-      expect(html, q).not.toMatch(/<script>|"><b>&|NaN|Infinity|undefined/)
-      expect(html.length).toBeLessThan(60_000)
-    }
-  })
-  test('CSP가 막는 인라인 스타일·스크립트를 쓰지 않는다', () => {
-    expect(read('test=1').html).not.toMatch(/ style=|<style| on\w+=|<form|https?:\/\//)
-  })
-  test('CSV·JSON: 조건 없는 주소는 저장된 것 전부, 단추는 화면과 같은 숫자를 준다', async () => {
-    const db = file()
-    server.close()
-    server = createServer(createCounter(db, 'secret', { testDays: '2026-12-25' }))
-    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
-    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-    const store = new DatabaseSync(db)
-    for (const r of rows) store.prepare('INSERT INTO counts VALUES (?, ?, ?)').run(r.day, r.event, r.n)
-    store.close()
-    vi.spyOn(Date, 'now').mockReturnValue(now)
-    const text = async (q: string) => (await stats(q)).text()
-    expect((await text('?format=csv')).split('\n')).toHaveLength(1 + rows.length)
-    expect((await text('?format=json')).startsWith('{\n  "timezone": "Asia/Seoul",\n  "total": {')).toBe(true)
-    expect(JSON.parse(await text('?format=json')).total.visit).toBe(1125)
-    expect(JSON.parse(await text('?format=json&test=0')).total.visit).toBe(125)
-    expect(await text('?days=7&format=csv&test=0')).not.toContain('2026-')
-    expect((await stats('?format=css')).headers.get('content-type')).toContain('text/css')
-    for (const q of ['?format=css', '?format=js', '?format=csv']) {
-      const r = await fetch(`${base}/stats${q}`)
-      expect([r.status, r.headers.get('cache-control')]).toEqual([401, 'no-store'])
-    }
-    vi.restoreAllMocks()
-  })
+  const all = await text('')
+  expect(all).toContain('<li>방문 <b>1,234</b></li>')
+  expect(all).toContain('<li>카드·장 저장 <b>7</b></li>')
+  expect(all).toContain('<th>2026-12-25<br><small>테스트 포함</small></th><td>1,000</td>')
+  expect(all).toContain('<th>2026-12-26</th><td>234</td>')
+  expect(all).toMatch(/조회 시각 \d{4}-\d\d-\d\d \d\d:\d\d:\d\d \(KST\)/)
+  expect(all).not.toMatch(/ style=|<style|<script/) // CSP가 막는다
+  expect((await text('?format=csv')).split('\n')).toHaveLength(1 + rows.length)
+  expect(JSON.parse(await text('?format=json')).total.visit).toBe(1234)
+
+  const without = await text('?test=0')
+  expect(without).toContain('<li>방문 <b>234</b></li>')
+  expect(without).toContain('테스트 날짜(2026-12-25)를 뺀 숫자')
+  expect(without).toContain('?format=csv&amp;test=0')
+  expect(await text('?format=csv&test=0')).not.toContain('2026-12-25')
+  expect(JSON.parse(await text('?format=json&test=0')).total.visit).toBe(234)
+
+  expect((await stats('?format=css')).headers.get('content-type')).toContain('text/css')
+  const closed = await fetch(`${base}/stats?format=css`)
+  expect([closed.status, closed.headers.get('cache-control')]).toEqual([401, 'no-store'])
 })

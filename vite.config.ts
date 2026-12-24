@@ -28,7 +28,7 @@ export default defineConfig({
       // preview(e2e)에서도 실제 카운터가 받는다. 저장은 메모리에만
       name: 'counter',
       configurePreviewServer({ middlewares }) {
-        const counter = createCounter(':memory:', 'preview', { assets: 'dist/assets' })
+        const counter = createCounter(':memory:', 'preview')
         middlewares.use((req, res, next) => (/^\/(e|stats)(\?|$)/.test(req.url ?? '') ? counter(req, res) : next()))
       },
     },
