@@ -1,0 +1,48 @@
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:{$PORT:8080} {
+	root * /srv
+
+	# 대화 파일이 밖으로 나갈 통로를 브라우저 차원에서 막는다. vite preview(e2e)도 이 줄을 읽어 같은 정책을 쓴다.
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; worker-src 'self'; connect-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), web-share=(self), clipboard-write=(self)"
+		Cross-Origin-Opener-Policy "same-origin"
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# 없는 해시 에셋은 index.html로 대체하지 않고 404로 답한다.
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server {
+			precompressed br gzip
+		}
+	}
+
+	handle {
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server {
+			precompressed br gzip
+		}
+	}
+
+	handle_errors {
+		header Cache-Control "no-store"
+		respond "{err.status_code}" {err.status_code}
+	}
+}

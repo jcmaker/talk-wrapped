@@ -1,0 +1,16 @@
+node_modules
+dist
+.DS_Store
+*.tsbuildinfo
+test-results
+playwright-report
+.lighthouse
+.claude/worktrees
+.env*
+# 실제 대화 내보내기 파일은 절대 커밋하지 않는다 (합성 픽스처만 tests/fixtures에)
+KakaoTalk*
+Kakaotalk*
+Talk_*
+*.csv
+*.zip
+!tests/fixtures/**

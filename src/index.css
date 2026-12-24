@@ -1,0 +1,78 @@
+@import 'tailwindcss';
+@import '@fontsource/gasoek-one/index.css';
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+
+/*
+ * 디자인 콘셉트: "연말 결산 장부". 색은 한 화면에 판 하나(단색 배경), 글자는 활판처럼 굵게.
+ * 회계 장부의 언어를 쓴다 — 점선 리더(....), 합계 아래 두 줄 밑줄, 붉은 결산 도장.
+ * 그림자·그라데이션·유리 효과·둥근 카드 그리드는 쓰지 않는다.
+ * 톤 색은 src/ui/tones.ts의 toneStyle()로 --bg/--fg/--accent/--on-accent를 주입한다.
+ */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --font-display: 'Gasoek One', 'Pretendard Variable', sans-serif;
+  --font-sans: 'Pretendard Variable', -apple-system, 'Apple SD Gothic Neo', sans-serif;
+  --ease-press: cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+@layer base {
+  :root {
+    --bg: #2a35f0;
+    --fg: #ffffff;
+    --accent: #ffa9da;
+    --on-accent: #14122b;
+  }
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 3px solid var(--fg);
+    outline-offset: 3px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* 장부 합계 줄: 숫자 아래 두 줄 */
+@utility ledger-total {
+  border-bottom: 6px double currentColor;
+}
+/* 항목 ........ 값 */
+@utility ledger-leader {
+  flex: 1;
+  min-width: 1rem;
+  border-bottom: 2px dotted currentColor;
+  opacity: 0.5;
+  transform: translateY(-0.3em);
+}
+
+@keyframes stamp {
+  from { opacity: 0; transform: rotate(-24deg) scale(2.4); }
+  60% { opacity: 1; transform: rotate(-9deg) scale(0.94); }
+  to { opacity: 1; transform: rotate(-11deg) scale(1); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(1.2rem); }
+}
+@utility animate-stamp {
+  animation: stamp 0.5s var(--ease-press) both;
+}
+@utility animate-rise {
+  animation: rise 0.55s var(--ease-press) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
