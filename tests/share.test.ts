@@ -223,7 +223,7 @@ test('길이로 자를 때 글자 묶음을 쪼개지 않고, 보이지 않는 �
     report.members[0]!.name = name
     expect(open(hashOf(report)).members[0]!.name, JSON.stringify(name)).toBe(want)
     const chat = parseFiles([{ name: 'a.csv', bytes: strToU8(`Date,User,Message\n2026-04-16 09:00:00,"${name}","안녕"`) }])
-    expect(chat.users[0], JSON.stringify(name)).toBe([...name].length > 40 ? name : want)
+    expect(chat.users[0], JSON.stringify(name)).toBe([...name].length > 40 ? name.normalize('NFC') : want)
   }
   const report = makeReport(6)
   report.title = `${'가'.repeat(59)}🇰🇷`

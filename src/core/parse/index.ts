@@ -80,7 +80,7 @@ function merge(parts: ParsedFile[]): { rows: Row[]; repeats: number } {
     for (const [key, n] of seen) have.set(key, overlaps ? Math.max(n, have.get(key) ?? 0) : n + (have.get(key) ?? 0))
     end = Math.max(end, rows.at(-1)!.t)
   }
-  return { rows: out.sort((a, b) => a.t - b.t), repeats }
+  return { rows: out.toSorted((a, b) => a.t - b.t), repeats }
 }
 
 const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && ((b[2] === 3 && b[3] === 4) || (b[2] === 5 && b[3] === 6))
