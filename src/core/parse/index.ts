@@ -1,4 +1,5 @@
 import { unzipSync } from 'fflate'
+import { cleanLine, cleanText, NO_NAME } from '../text.ts'
 import type { Message, NoteId, Notes, OnProgress, ParsedChat, RawFile } from '../types.ts'
 import { ParseError } from '../types.ts'
 import { classify } from './common.ts'
@@ -35,13 +36,14 @@ export function parseFiles(files: RawFile[], onProgress?: OnProgress): ParsedCha
   for (const p of parts) for (const [id, n] of Object.entries(p.notes) as [NoteId, number][]) notes[id] = (notes[id] ?? 0) + n
   const { rows, repeats } = merge(filled)
   if (repeats) notes.repeats = repeats
+  // 원래 글자로 다 나누고 합친 다음에 정리한다. 사람은 정리하기 전의 이름으로 가른다
   const messages = rows.map(({ t, name, text }): Message => {
     let user = index.get(name)
     if (user === undefined) index.set(name, (user = index.size))
-    return { t, user, ...classify(text) }
+    return { t, user, ...classify(cleanText(text)) }
   })
   onProgress?.(1)
-  return { format: main.format, title: main.title, users: [...index.keys()], messages, notes }
+  return { format: main.format, title: (main.title && cleanLine(main.title, 100)) || null, users: [...index.keys()].map((name) => cleanLine(name, 100) || NO_NAME), messages, notes }
 }
 
 const biggest = (parts: ParsedFile[]) => parts.reduce((a, b) => (b.rows.length > a.rows.length ? b : a))

@@ -64,6 +64,9 @@ export type ParseErrorCode =
   | 'mixed-files' // 서로 다른 방이나 다른 기기의 파일을 함께 골랐음
   | 'too-large' // 처리 한도 초과
 
+/** 분석 한 단계(읽기, 집계)가 이보다 오래 걸리면 멈춘 것으로 본다. 한도인 300MB를 느린 휴대폰에서 읽는 시간보다 넉넉하다 */
+export const TIME_LIMIT = 90_000
+
 export class ParseError extends Error {
   constructor(public readonly code: ParseErrorCode) {
     super(code)

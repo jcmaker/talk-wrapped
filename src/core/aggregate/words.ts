@@ -123,8 +123,25 @@ const PRIOR = 10
 /** 남보다 두 배는 자주 써야 "유독"이다 */
 const MIN_ODDS = Math.log(2)
 
+/** 부른 이름으로 볼 최대 길이 */
+const MAX_MENTION = 60
+/** "@이름"을 지운다. 이름에 빈칸이 있을 수 있어 아는 이름을 긴 것부터 맞춰 보고, 모르면 빈칸 앞까지 지운다 */
+function dropMentions(text: string, names: Set<string>, lengths: number[]): string {
+  let out = ''
+  let from = 0
+  for (let at = text.indexOf('@'); at >= 0; at = text.indexOf('@', from)) {
+    out += `${text.slice(from, at)} `
+    from = at + 1
+    const known = lengths.find((n) => names.has(text.slice(at + 1, at + 1 + n)))
+    if (known) from += known
+    else while (from < text.length && !/[\s@]/.test(text[from]!)) from++
+  }
+  return out + text.slice(from)
+}
+
 export function analyzeWords(msgs: Message[], users: string[], tick: () => void): { words: WordCount[]; signatures: Map<number, WordCount> } {
-  const mentions = users.filter(Boolean).map((u) => `@${u}`).toSorted((a, b) => b.length - a.length)
+  const mentions = new Set(users.filter((u) => u && u.length <= MAX_MENTION))
+  const lengths = [...new Set([...mentions].map((u) => u.length))].toSorted((a, b) => b - a)
   const pasted = new Set<string>()
   const vocab = new Map<string, number>()
   const seen: number[] = [] // 어절 번호 → 등장 수
@@ -139,10 +156,7 @@ export function analyzeWords(msgs: Message[], users: string[], tick: () => void)
       pasted.add(text)
     }
     text = text.replace(/(https?:\/\/|www\.)\S+/gi, ' ')
-    if (text.includes('@')) {
-      for (const name of mentions) text = text.replaceAll(name, ' ')
-      text = text.replace(/@\S+/g, ' ')
-    }
+    text = dropMentions(text, mentions, lengths)
     const ids: number[] = []
     for (const [w] of text.toLowerCase().replace(/[ㄱ-ㅣ]+/g, ' ').matchAll(WORD)) {
       if (w.length < 2 || w.length > 15 || /^\p{N}/u.test(w) || LAUGH.test(w)) continue

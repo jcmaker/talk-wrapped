@@ -73,13 +73,29 @@ export function assignAwards(members: Stats[]): Award[] {
   candidates.sort((a, b) => Number(b.lead) - Number(a.lead) || b.lift - a.lift)
 
   const given = new Map<number, Award>()
+  // 한 바퀴에 칭호 하나씩, 줄 선 순서대로 준다. 칭호마다 줄을 따로 세워 두고 맨 앞만 비교한다
+  const lines = new Map<AwardId, number[]>()
+  candidates.forEach(({ id }, i) => {
+    const line = lines.get(id)
+    if (line) line.push(i)
+    else lines.set(id, [i])
+  })
+  for (const line of lines.values()) line.reverse() // 맨 앞을 pop으로 꺼낸다
+  const taken = (i: number | undefined) => i !== undefined && given.has(candidates[i]!.user)
   for (let before = -1; before < given.size; ) {
     before = given.size
-    const used = new Set<AwardId>()
-    for (const { user, id, value } of candidates) {
-      if (given.has(user) || used.has(id)) continue
+    const left = new Set(lines.values())
+    while (left.size) {
+      let next: number[] | null = null
+      for (const line of left) {
+        while (taken(line.at(-1))) line.pop()
+        if (!line.length) left.delete(line)
+        else if (!next || line.at(-1)! < next.at(-1)!) next = line
+      }
+      if (!next) break
+      const { user, id, value } = candidates[next.pop()!]!
       given.set(user, { id, value })
-      used.add(id)
+      left.delete(next)
     }
   }
   return members.map((s, i) => (i === 0 ? { id: 'chatter', value: s.messages } : given.get(s.user) ?? { id: 'presence', value: s.messages }))

@@ -2,7 +2,7 @@ import type { ExportFormat, OnProgress } from '../types.ts'
 import { ParseError } from '../types.ts'
 import { STEP, TIME, systemNames, toTime } from './common.ts'
 import type { ParsedFile, Row } from './common.ts'
-import { restoreNames } from './names.ts'
+import { knownName, MAX_NAME, restoreNames } from './names.ts'
 
 const KO_DATE = '(?<y>\\d{4})년 (?<m>\\d{1,2})월 (?<d>\\d{1,2})일'
 const EN_DATE =
@@ -97,10 +97,9 @@ function windowsDays(text: string): { strong: Map<number, number>; weak: Map<num
 export function parseTxt(text: string, onProgress: OnProgress): ParsedFile {
   const rows: Row[] = []
   /** 이름에 " : "가 든 사람들. 본문과 헷갈리지 않게 확인된 이름을 먼저 맞춰 본다 */
-  const tricky: string[] = []
+  const tricky = new Set<string>()
   const learn = (names: string[]) => {
-    for (const n of names) if (n.includes(' : ') && !tricky.includes(n)) tricky.push(n)
-    tricky.sort((a, b) => b.length - a.length)
+    for (const n of names) if (n.includes(' : ') && n.length <= MAX_NAME) tricky.add(n)
   }
 
   let title: string | null = null
@@ -114,6 +113,7 @@ export function parseTxt(text: string, onProgress: OnProgress): ParsedFile {
   let cur: Row | null = null
   /** 본문 끝에 붙은, 날짜선일 수도 있는 줄. at은 그 줄 앞까지의 본문 길이 */
   let tail: { at: number; t: number; timed: boolean; afterBlank: boolean } | null = null
+  let blankEnd = false // 본문의 마지막 줄이 빈 줄인가
   let weakDay: { row: Row | null; at: number; t: number } | null = null // windows
   const days = windowsDays(text)
   let dates = 0 // 본문인지 구조인지 확정하지 못한 줄 수
@@ -140,6 +140,7 @@ export function parseTxt(text: string, onProgress: OnProgress): ParsedFile {
     if (last && t < last.t - 60_000) dates++ // 내보내기는 시간순이다. 거꾸로 가면 붙여넣은 대화일 수 있다
     cur = { t, name, text: body }
     rows.push(cur)
+    blankEnd = false
   }
 
   /** 새 메시지·시스템·날짜 줄이면 처리하고 true. 아니면 앞 메시지의 이어지는 줄이다 */
@@ -193,12 +194,12 @@ export function parseTxt(text: string, onProgress: OnProgress): ParsedFile {
       }
       stamp = s
       const rest = line.slice(m[0].length)
-      const name = tricky.find((n) => rest.startsWith(`${n} : `))
+      const name = knownName(rest, tricky, ' : ')
       // 빈 메시지는 끝 공백이 잘려 "이름 :"만 남기도 한다
       const at = name?.length ?? (rest.includes(' : ') ? rest.indexOf(' : ') : rest.endsWith(' :') ? rest.length - 2 : -1)
       const names = name === undefined ? systemNames(rest) : null
       // "가님이 나님, 팀장 : 다님을 초대했습니다."처럼 시스템 문구 속 이름에 " : "가 있을 수도 있다
-      const inName = names && (rest.slice(0, at).includes('님이 ') || tricky.includes(names[0]!))
+      const inName = names && (rest.slice(0, at).includes('님이 ') || tricky.has(names[0]!))
       if (m.groups!.sep === ':' || at <= 0 || inName) {
         close(t)
         started = true
@@ -239,9 +240,10 @@ export function parseTxt(text: string, onProgress: OnProgress): ParsedFile {
       const row: Row = cur
       if (!blank) {
         const d = day === null ? firstTime(line, DAY_LINES) : null
-        tail = d && { ...d, at: row.text.length, afterBlank: /\n[ \t]*$/.test(row.text) }
+        tail = d && { ...d, at: row.text.length, afterBlank: blankEnd }
       }
       row.text += `\n${line}`
+      blankEnd = /^[ \t]*$/.test(line)
     } else if (!started && !blank && !DAY_LINES.some((re) => re.test(line)) && ++strays > 1 && !header) {
       throw new ParseError('unknown-format')
     }
