@@ -44,6 +44,7 @@ describe('네 형식 교차 검증', () => {
   test.each(Object.entries(formats))('%s', (name, format) => {
     const chat = alive(name)
     expect(chat.format).toBe(format)
+    expect(chat.notes).toEqual({}) // 정상 파일에 헛경고를 내지 않는다
     expect(chat.title).toBe(format === 'mac-csv' ? null : '주말 등산 모임')
     const counts = Object.fromEntries(chat.users.map((u, i) => [u, chat.messages.filter((m) => m.user === i).length]))
     expect(counts).toEqual({ 김민준: 20, '박서연, 디자인': 21, '이도윤: 총무': 17, 최하은: 18 })
@@ -75,6 +76,16 @@ describe('mac-csv', () => {
       ['2026-04-16T14:05', 'b', '3'],
       ['2026-04-16T15:00', 'a', 'deleted'],
     ])
+  })
+  test('없는 날짜와 손상된 행은 빼고, 뺀 줄 수를 알린다', () => {
+    expect(parseFiles([fixture('review-broken.csv')])).toMatchObject({ users: ['나래', '가람'], notes: { skipped: 1 } })
+    expect(lines(parseFiles([fixture('review-broken.csv')])).map((l) => l[2])).toEqual(['둘째', '셋째'])
+    const row = (s: string) => `2026-04-16 09:0${s}`
+    const bad = parse(`${CSV}${row('0:00,"a","1"')}\n${row('1:00,"a","끝 따옴표"뒤에 글자')}\n${row('2:00,"a"')}\n${row('3:00,a,칸,넷')}\n${row('4:00,"a","여러 줄\n본문이')}\n${row('5:00,"a","2"')}\n${row('6:00,"a","잘린')}`)
+    expect(lines(bad).map((l) => l[2])).toEqual(['1', '2'])
+    expect(bad.notes).toEqual({ skipped: 6 })
+    expect(parse(`${CSV}2026-02-30 09:45:00,a,x\n2026-04-16 09:45:00,a,y\n\n`).notes).toEqual({ skipped: 1 })
+    expect(parseFiles([fixture('mac.csv')]).notes).toEqual({})
   })
   test('시스템 문구는 전체가 맞고 아는 사람일 때만 제외한다', () => {
     const chat = parse(
@@ -110,9 +121,33 @@ describe('windows', () => {
     expect(chat.messages[1]!.count).toBe(3)
   })
   test('유효하지 않은 시각은 메시지 줄이 아니다', () => {
-    expect(lines(parse(`${WIN}[a] [오전 9:45] 1\n[a] [25:00] 2\n[a] [오후 13:00] 3`))).toEqual([
-      ['2026-04-16T09:45', 'a', '1\n[a] [25:00] 2\n[a] [오후 13:00] 3'],
-    ])
+    // 카카오톡은 없는 시각을 적지 않으므로 본문으로 읽는 것이 맞다. 다만 손상된 줄일 수도 있어 알린다
+    const chat = parse(`${WIN}[a] [오전 9:45] 1\n[a] [25:00] 2\n[a] [오후 13:00] 3`)
+    expect(lines(chat)).toEqual([['2026-04-16T09:45', 'a', '1\n[a] [25:00] 2\n[a] [오후 13:00] 3']])
+    expect(chat.notes).toEqual({ dates: 2 })
+  })
+  const line = (d: string) => `--------------- ${d} ---------------`
+  test('본문에 붙여넣은 날짜선은 날짜를 바꾸지 않는다', () => {
+    const chat = parseFiles([fixture('review-datebody.txt')])
+    expect(lines(chat).map((l) => l[0])).toEqual(['2026-04-16T09:00', '2026-04-16T09:01'])
+    expect(chat.messages[0]!.text).toBe('일정표\n--------------- 2025년 1월 1일 수요일 ---------------\n이 날짜가 맞나요?')
+    expect(chat.notes).toEqual({})
+  })
+  test('붙여넣은 날짜선이 앞날이어도 뒤의 진짜 날짜선을 놓치지 않는다', () => {
+    const chat = parse(`${WIN}[a] [오전 9:00] 이날 어때\n${line('2026년 5월 1일 금요일')}\n가능?\n[b] [오전 9:01] 좋아\n${line('2026년 4월 17일 금요일')}\n[a] [오전 8:00] 굿모닝`)
+    expect(lines(chat).map((l) => l[0])).toEqual(['2026-04-16T09:00', '2026-04-16T09:01', '2026-04-17T08:00'])
+    expect(chat.notes).toEqual({ dates: 1 })
+  })
+  test('붙여넣은 대화에 날짜선과 메시지가 함께 있으면 날짜를 지키고 알린다', () => {
+    const chat = parse(`${WIN}[a] [오전 9:00] 옛날 대화\n${line('2025년 1월 1일 수요일')}\n[c] [오전 8:00] 예전 말\n[b] [오전 9:01] 응\n${line('2026년 4월 17일 금요일')}\n[a] [오전 8:00] 굿모닝`)
+    expect(new Set(lines(chat).map((l) => l[0]!.slice(0, 4)))).toEqual(new Set(['2026']))
+    expect(lines(chat).at(-1)![0]).toBe('2026-04-17T08:00')
+    expect(chat.notes!.dates).toBeGreaterThan(0)
+  })
+  test('날짜선 뒤에 모르는 안내 줄이 와도, 시간이 거꾸로 가면 날이 바뀐 것이다', () => {
+    const chat = parse(`${WIN}[a] [오후 9:00] 잘자\n${line('2026년 4월 17일 금요일')}\n톡게시판에 글이 등록되었습니다\n[b] [오전 8:00] 굿모닝`)
+    expect(lines(chat)).toEqual([['2026-04-16T21:00', 'a', '잘자'], ['2026-04-17T08:00', 'b', '굿모닝']])
+    expect(chat.notes).toEqual({})
   })
 })
 
@@ -122,6 +157,41 @@ describe('android', () => {
     expect(chat.title).toBe('독서 모임 2반')
     expect(chat.users).toEqual(['가람', '팀장 : 다온', '나래'])
     expect(lines(chat).map((l) => l[2])).toEqual(['첫 모임은 언제 할까요?', '금요일 어때요', '좋아요', '아쉽네요'])
+  })
+  test.each(['review-colon.txt', 'review-colon-ios.txt'])('%s: 초대 기록이 없어도 되풀이되는 " : " 이름을 되돌리고 짐작했다고 알린다', (name) => {
+    const chat = parseFiles([fixture(name)])
+    expect(chat.users).toEqual(['팀장 : 김민지', '팀장 : 박서연'])
+    expect(chat.users.map((_, i) => chat.messages.filter((m) => m.user === i).length)).toEqual([6, 6])
+    expect(chat.messages[0]!.text).toBe('등산 치킨 여행')
+    expect(chat.notes).toEqual({ names: 12 })
+  })
+  const says = (...texts: string[]) => parse(AND + texts.map((s, i) => `2026년 4월 16일 오전 9:0${i}, ${s}`).join('\n'))
+  test('이름과 본문의 경계: 근거가 있으면 확정하고, 없으면 알린다', () => {
+    // 뒤에 나온 초대로 확인된 이름은 앞 메시지에도 적용한다. 그 사람의 퇴장은 메시지가 아니다
+    const known = says('팀장 : 다온 : 안녕', '가람님이 팀장 : 다온님을 초대했습니다.', '팀장 : 다온 : 응', '팀장 : 다온님이 나갔습니다.')
+    expect([lines(known).map((l) => l.slice(1)), known.notes]).toEqual([[['팀장 : 다온', '안녕'], ['팀장 : 다온', '응']], {}])
+    // 가끔 콜론을 쓰는 사람은 그대로다
+    const plain = says('가람 : 안녕', '가람 : 장소 : 강남역', '가람 : 회비 : 만원', '가람 : 결과 : 3 : 2')
+    expect([plain.users, plain.notes]).toEqual([['가람'], {}])
+    // 한 번뿐이라 이름인지 글인지 알 수 없다
+    const once = says('팀장 : 김민지 : 안녕', '나래 : 응')
+    expect([once.users, once.notes]).toEqual([['팀장', '나래'], { names: 1 }])
+    // 섞여 있으면 이름을 바꾸지 않되 알린다
+    const mixed = says('팀장 : 안녕', '팀장 : 김민지 : 하나', '팀장 : 김민지 : 둘', '팀장 : 김민지 : 셋')
+    expect([mixed.users, mixed.notes]).toEqual([['팀장'], { names: 3 }])
+  })
+  test('메시지의 마지막 줄이 날짜여도 본문이다. 날짜선은 다음 메시지와 맞을 때만 뗀다', () => {
+    for (const stamp of ['2026년 4월 16일 오전 9:', '2026. 4. 16. 오전 9:']) {
+      const chat = parse(`${AND}${stamp}00, 가람 : 삭제된 메시지입니다.\n2026년 4월 20일 오후 3:00\n${stamp}01, 나래 : 모임\n2026년 4월 20일 오후 3:00`)
+      expect(chat.messages.map((m) => m.text)).toEqual(['삭제된 메시지입니다.\n2026년 4월 20일 오후 3:00', '모임\n2026년 4월 20일 오후 3:00'])
+      expect(chat.notes).toEqual({})
+    }
+    const next = (gap: string) => parse(`${AND}2026년 4월 16일 오전 9:00, a : 내일\n${gap}2026년 4월 17일 오후 3:00\n2026년 4월 17일 오전 9:00, a : 끝`)
+    expect([next('').messages[0]!.text, next('').notes]).toEqual(['내일\n2026년 4월 17일 오후 3:00', { dates: 1 }])
+    expect([next('\n').messages[0]!.text, next('\n').notes]).toEqual(['내일', { dates: 1 }])
+  })
+  test('시간이 거꾸로 가는 메시지 줄은 붙여넣은 대화일 수 있어 알린다', () => {
+    expect(parse(`${AND}2026년 4월 16일 오전 9:00, a : 이거 봐\n2025년 1월 1일 오전 8:00, c : 예전\n2026년 4월 16일 오전 9:01, b : 응`).notes).toEqual({ dates: 1 })
   })
   test.each([
     ['구형', '오후 10:50, 2011년 11월 6일, 이름 : 안녕', '2011-11-06T22:50'],
@@ -141,6 +211,7 @@ describe('android', () => {
       '일정\n2026년 4월 20일 오후 3:00\n꼭 와요\n2026년 2월 30일 오전 9:45, a : x\n2026년 13월 1일 오전 9:45, a : y',
       '끝',
     ])
+    expect(chat.notes).toEqual({ dates: 2 })
   })
 })
 
@@ -163,6 +234,22 @@ describe('ios', () => {
     const chat = parse('Talk_1.txt\nSaved : x\n\nThursday, January 1, 2026\nJan 1, 2026 at 3:04\u202fPM, Ann : hi')
     expect([chat.format, chat.title]).toEqual(['ios', null])
     expect(lines(chat)).toEqual([['2026-01-01T15:04', 'Ann', 'hi']])
+  })
+  test('분할 파일이 같은 분에 맞닿기만 하면 반복된 말을 지우지 않고 알린다', () => {
+    const [a, b] = [fixture('review-split1.txt'), fixture('review-split2.txt')]
+    for (const files of [[a, b], [b, a]]) {
+      const chat = parseFiles(files)
+      expect(lines(chat).map((l) => l[2]).toSorted()).toEqual(['ㅋㅋ', 'ㅋㅋ', '안녕', '응'])
+      expect(chat.notes).toEqual({ repeats: 1 })
+    }
+  })
+  test('같은 파일을 두 번 고르거나 앞부분만 담긴 옛 파일을 함께 골라도 한 번만 센다', () => {
+    const ios = fixture('ios.txt')
+    const text = rawText('ios.txt')
+    const old = raw(text.slice(0, text.indexOf('\n2026. ', text.length >> 1)))
+    const once = parseFiles([ios])
+    expect(lines(parseFiles([ios, ios]))).toEqual(lines(once))
+    expect(lines(parseFiles([old, ios]))).toEqual(lines(once))
   })
   test('분할 파일: 겹친 구간만 지우고 파일 안의 반복은 남긴다. 순서는 상관없다', () => {
     const [a, b] = [fixture('ios-split-1.txt'), fixture('ios-split-2.txt')]

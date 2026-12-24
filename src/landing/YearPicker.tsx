@@ -1,4 +1,4 @@
-import { FEW_MESSAGES, THIS_YEAR, type ChatInfo } from '../core/types.ts'
+import { FEW_MESSAGES, THIS_YEAR, type ChatInfo, type NoteId } from '../core/types.ts'
 import { toneStyle } from '../ui/tones.ts'
 
 export interface YearPickerProps {
@@ -7,10 +7,18 @@ export interface YearPickerProps {
   onBack: () => void
 }
 
+const NOTES: Record<NoteId, (n: string) => string> = {
+  skipped: (n) => `손상된 ${n}줄을 읽지 못해 빼고 셌어요. 카카오톡에서 다시 내보내면 온전히 나와요.`,
+  names: (n) => `이름에 콜론(:)이 든 것 같은 메시지가 ${n}개 있어요. 이름과 내용을 짐작해서 나눴으니 사람 수가 다를 수 있어요.`,
+  dates: (n) => `붙여넣은 대화인지 헷갈리는 날짜나 줄이 ${n}개 있어요. 그 부분의 날짜와 개수가 다를 수 있어요.`,
+  repeats: (n) => `나뉜 파일이 맞닿은 자리에 같은 메시지가 ${n}개 있어요. 겹친 것인지 알 수 없어 모두 셌어요.`,
+}
 const count = (n: number) => `${n.toLocaleString('ko-KR')}개`
 
 export function YearPicker({ info, onPick, onBack }: YearPickerProps) {
   const main = info.years.some((y) => y.year === THIS_YEAR) ? THIS_YEAR : info.years[0]?.year
+
+  const notes = Object.entries(info.notes) as [NoteId, number][]
 
   return (
     <main style={toneStyle('mint')} className="flex min-h-svh flex-col bg-bg px-5 py-6 text-fg lg:grid lg:grid-cols-[5fr_7fr] lg:gap-16 lg:p-12">
@@ -24,6 +32,16 @@ export function YearPicker({ info, onPick, onBack }: YearPickerProps) {
           결산할까요
         </h1>
         {info.title && <p className="mt-4 text-lg font-bold">{info.title}</p>}
+        {notes.length > 0 && (
+          <section aria-labelledby="notes" className="mt-5 border-3 border-fg p-4">
+            <h2 id="notes" className="text-lg font-bold">숫자가 정확하지 않을 수 있어요</h2>
+            <ul className="mt-2 space-y-2">
+              {notes.map(([id, n]) => (
+                <li key={id}>{NOTES[id](n.toLocaleString('ko-KR'))}</li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
       <ul className="mt-6 lg:mt-0 lg:self-end">
         {info.years.map(({ year, count: n }) => (

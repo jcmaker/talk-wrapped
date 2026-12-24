@@ -15,7 +15,7 @@ const Result = lazy(loadResult)
 const StoryView = lazy(async () => {
   const [{ default: Story }, { buildDeck }] = await loadStory()
   return {
-    default: function StoryView({ report, ...rest }: { report: Report; onDone: () => void; onExit: () => void; onSaveSlide: (s: Slide) => void }) {
+    default: function StoryView({ report, ...rest }: { report: Report; shared: boolean; onDone: () => void; onExit: () => void; onSaveSlide: (s: Slide) => void }) {
       const deck = useMemo(() => buildDeck(report), [report])
       return <Story deck={deck} {...rest} />
     },
@@ -75,7 +75,7 @@ function Main() {
       else if (data.type === 'report') {
         setLoaded({ report: data.report, source: 'file' })
         setView({ at: 'story' })
-      } else if (data.info.years.length === 1) ask({ type: 'report', year: data.info.years[0]!.year })
+      } else if (data.info.years.length === 1 && !Object.keys(data.info.notes).length) ask({ type: 'report', year: data.info.years[0]!.year })
       else setView({ at: 'years', info: data.info })
     })
     w.addEventListener('error', () => setView({ at: 'error', code: 'crash' }))
@@ -158,6 +158,7 @@ function Main() {
       {view.at === 'story' ? (
         <StoryView
           report={report}
+          shared={loaded.source === 'link'}
           onDone={() => setView({ at: 'result' })}
           onExit={() => setView({ at: 'result' })}
           onSaveSlide={(slide) => {

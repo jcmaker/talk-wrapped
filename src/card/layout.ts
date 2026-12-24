@@ -1,4 +1,4 @@
-import { yearWord, type Report } from '../core/types.ts'
+import { yearWord, type Report, type Slide } from '../core/types.ts'
 import { AWARDS } from '../core/awards.ts'
 
 /** canvas를 모르는 순수 계산: 무엇을(cardModel) 어디에(layout*) 얼마나 크게(fitText·wrapText) */
@@ -207,6 +207,9 @@ export function layoutCard(ratio: Ratio, count: number): CardLayout {
     heat: { x, y: heatY, w, h: heatH },
   }
 }
+
+/** 저장·공유하는 이미지에는 대화 원문을 넣지 않는다. 화면에서만 보이고 이미지에는 숫자만 남는다 */
+export const withoutQuote = (slide: Slide): Slide => (slide.visual.type === 'quote' ? { ...slide, visual: { type: 'none' } } : slide)
 
 // ── 슬라이드 배치 ────────────────────────────────────────────
 export const SLIDE = { kickerH: 60, footH: 58, titleLine: 1.12, bodySize: 42, bodyLine: 60, titleLines: 3, titleMaxH: 278, bodyLines: 4, heroH: 210 }

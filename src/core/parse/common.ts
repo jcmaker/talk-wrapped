@@ -1,4 +1,4 @@
-import type { ExportFormat, MessageKind } from '../types.ts'
+import type { ExportFormat, MessageKind, Notes } from '../types.ts'
 
 export interface Row {
   t: number
@@ -10,6 +10,7 @@ export interface ParsedFile {
   format: ExportFormat
   title: string | null
   rows: Row[]
+  notes: Notes
 }
 
 /** 진행률을 알리는 줄 간격 */

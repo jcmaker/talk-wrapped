@@ -42,7 +42,7 @@ function finalOf(word: string): number {
   return c >= 0 && c < 11172 ? c % 28 : -1
 }
 
-function nameParts(users: string[]): Set<string> {
+export function nameParts(users: string[]): Set<string> {
   const parts = new Set<string>()
   for (const user of users) {
     for (const p of user.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) {
@@ -85,6 +85,14 @@ function callsName(word: string, names: Set<string>): boolean {
   return false
 }
 
+/** 화면에 올려도 되는 단어인지. 집계 결과와 남이 만든 공유 링크가 같은 문을 지난다 */
+export function showable(word: string, names: Set<string>): boolean {
+  if (!/^(?!\p{N})[\p{L}\p{N}]{2,15}$/u.test(word) || word !== word.toLowerCase()) return false
+  // "남았어", "왔네"처럼 쌍시옷 받침 뒤에 붙는 어미. "미쳤다"는 감탄사 노릇을 하므로 남긴다
+  const past = finalOf(word.slice(0, -1)) === 20 && /[어네지음고나니던]$/.test(word)
+  return !(past || STOP.has(word) || RUDE.test(word) || LAUGH.test(word) || CONNECTIVE.test(word) || honored(word) || callsName(word, names))
+}
+
 /** 셀 만한 단어의 원형. 버릴 말이면 null */
 function normalize(token: string, seen: Map<string, number>, ids: number[], names: Set<string>): string | null {
   if (honored(token) || callsName(token, names) || STOP.has(token)) return null
@@ -102,9 +110,7 @@ function normalize(token: string, seen: Map<string, number>, ids: number[], name
       break
     }
   }
-  // "남았어", "왔네"처럼 쌍시옷 받침 뒤에 붙는 어미. "미쳤다"는 감탄사 노릇을 하므로 남긴다
-  const past = finalOf(word.slice(0, -1)) === 20 && /[어네지음고나니던]$/.test(word)
-  return STOP.has(word) || RUDE.test(token) || CONNECTIVE.test(word) || past || callsName(word, names) ? null : word
+  return !RUDE.test(token) && showable(word, names) ? word : null
 }
 
 const WORD = /[\p{L}\p{N}]+/gu

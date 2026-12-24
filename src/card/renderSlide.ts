@@ -1,10 +1,11 @@
 import type { Slide, Visual } from '../core/types.ts'
 import { SITE_HOST } from '../site.ts'
 import { TONES } from '../ui/tones.ts'
-import { HEIGHT, layoutSlide, SLIDE, type Rect } from './layout.ts'
+import { HEIGHT, layoutSlide, SLIDE, withoutQuote, type Rect } from './layout.ts'
 import { loadFonts, Painter } from './paint.ts'
 
-export async function renderSlide(slide: Slide): Promise<Blob> {
+export async function renderSlide(original: Slide): Promise<Blob> {
+  const slide = withoutQuote(original)
   await loadFonts(JSON.stringify(slide))
   const p = new Painter(HEIGHT['9:16'], TONES[slide.tone])
   const { fg } = p.tone
@@ -68,6 +69,7 @@ function drawVisual(p: Painter, v: Visual, r: Rect) {
   const { fg, bg, accent } = p.tone
   switch (v.type) {
     case 'none':
+    case 'quote':
       return
     case 'bars': {
       const rows = v.rows.slice(0, Math.max(1, Math.floor(r.h / 92)))
@@ -167,13 +169,6 @@ function drawVisual(p: Painter, v: Visual, r: Rect) {
       ;[v.a, v.b].forEach((name, i) => p.fit(name, { ...names[i]!, x: r.x + 36, y: names[i]!.y + 20, w: r.w - 72, h: h - 40 }, { max: 170, min: 48, color: i === 0 ? bg : p.tone.onAccent }))
       p.fit(`${v.count.toLocaleString('ko-KR')}번 주고받음`, { ...r, y: r.y + h + 18, h: 54 }, { max: 52, min: 30, color: fg, align: 'center' })
       return
-    }
-    case 'quote': {
-      const room = (s: number) => Math.max(1, Math.floor(r.h / (s * 1.5)))
-      const size = [76, 64, 54].find((s) => p.wrap(v.text, s, r.w - 60, 99).length <= room(s)) ?? 44
-      const lines = p.wrap(v.text, size, r.w - 60, room(size))
-      p.rect({ ...r, w: 10, h: lines.length * size * 1.5 }, accent)
-      lines.forEach((t, i) => p.text(t, r.x + 44, r.y + (i + 0.17) * size * 1.5, { size, color: fg }))
     }
   }
 }

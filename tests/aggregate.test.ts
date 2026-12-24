@@ -82,7 +82,7 @@ describe('chatInfo', () => {
       ['2026-01-01 00:00', '다온', { kind: 'deleted' }],
     ])
     expect(chatInfo(c)).toEqual({
-      title: '시험방', format: 'mac-csv', total: 3, users: 2,
+      title: '시험방', format: 'mac-csv', total: 3, users: 2, notes: {},
       years: [{ year: 2025, count: 2 }, { year: 2024, count: 1 }],
     })
   })

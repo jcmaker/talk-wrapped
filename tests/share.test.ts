@@ -9,7 +9,7 @@ import { makeShareLink, readShareLink } from '../src/share/link.ts'
 const SECRET = '절대로 새어 나가면 안 되는 원문'
 const SURNAMES = [...'김이박최정강조윤장임한오서신권황안송전홍유고문양손배백허남심']
 const GIVEN = ['민지', '서준', '하은', '도윤', '지우', '예린', '시우', '유나', '건우', '수아', '현우', '다은']
-const WORDS = ['맥주', '회의', '점심', '등산', '고양이', '주말', '야근', '치킨', '여행', '사진', '커피', '퇴근']
+const WORDS = ['맥주', '회의', '떡볶이', '등산', '고양이', '주말', '야근', '치킨', '여행', '막걸리', '커피', '퇴근']
 
 /** 압축이 거저 잘 되지 않도록 숫자를 흩뿌린 현실적인 크기의 리포트 */
 function makeReport(n: number): Report {
@@ -149,6 +149,28 @@ describe('신뢰 경계', () => {
   })
 })
 
+describe('남이 지어낸 링크의 단어', () => {
+  const words = (...texts: string[]) => texts.map((text) => ({ text, count: 9 }))
+  test('파일을 분석할 때 버리는 말은 링크로 들어와도 보여 주지 않는다', () => {
+    const r = makeReport(6)
+    const forged = { ...r, words: words('맥주', '시발새끼', 'fuck', '진짜', '이 문장은 지어냄', 'http://a.b', r.members[0]!.name, '치킨'), members: r.members.map((m) => ({ ...m, word: { text: '병신같은', count: 9 } })) }
+    const back = open(hashOf(forged))
+    expect(back.words.map((w) => w.text)).toEqual(['맥주', '치킨'])
+    expect(back.members.every((m) => m.word === null)).toBe(true)
+  })
+  test('이름을 가렸다는 링크에 이름이 들어 있으면 버린다(고치기 전에 만든 링크 포함)', () => {
+    const r = { ...anonymize(makeReport(6)), words: words('김민지', '박서연', '등산') }
+    expect(open(hashOf(r)).words.map((w) => w.text)).toEqual(['등산'])
+  })
+  test('이름이나 방 이름에 줄바꿈·방향 문자가 있어도 우리가 만든 링크는 열린다', () => {
+    const r = makeReport(2)
+    r.members[0]!.name = '가람\n총무'
+    r.title = '등산\u202e방'
+    const back = open(hashOf(r))
+    expect([back.title, back.members[0]!.name]).toEqual(['등산 방', '가람 총무'])
+  })
+})
+
 describe('이름 가리기', () => {
   const r = makeReport(6)
   r.members[0]!.name = '김민지(회사)'
@@ -161,6 +183,12 @@ describe('이름 가리기', () => {
     for (const s of ['민지', '회사', '등산회', SECRET]) expect(json).not.toContain(s)
     expect(a.words).toEqual([{ text: '맥주', count: 20 }])
     expect(a.members[0]!.name).toBe('수다왕 A')
+  })
+  test('파서가 이름을 잘못 잘라 단어로 넘겨도, 톡방에 없는 사람의 이름이어도 남지 않는다', () => {
+    const leaky = { ...r, words: ['박서연', '지훈', '몽실이', '치킨'].map((text) => ({ text, count: 6 })), members: r.members.map((m) => ({ ...m, word: { text: '서연', count: 5 } })) }
+    const hidden = anonymize(leaky)
+    expect(hidden.words.map((w) => w.text)).toEqual(['치킨'])
+    expect(hidden.members.every((m) => m.word === null)).toBe(true)
   })
   test('원본은 그대로이고, 링크에도 가린 이름만 담긴다', () => {
     expect(r.members[0]!.name).toBe('김민지(회사)')

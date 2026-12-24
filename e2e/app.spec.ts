@@ -154,11 +154,14 @@ test('공유 링크: 파일 없이 같은 결산이 열리고 랜딩으로 이�
   const requested: string[] = []
   other.on('request', (r) => requested.push(r.url()))
   await other.goto(link)
+  await expect(story(other).getByText('공유받은 결산')).toBeVisible()
   const replay = await finishStory(other)
   expect(replay).toHaveLength(original.length)
   expect(replay[0]).toBe(original[0])
   expect(requested.filter((u) => u.includes('#') || u.includes('r=1'))).toEqual([])
   await cardSize(other, 1080, 1920)
+  await expect(other.getByText('실제 대화인지는 확인할 수 없어요')).toBeVisible()
+  await expect(page.getByText('공유받은 결산')).toHaveCount(0)
   await other.getByRole('button', { name: '내 톡방도 해보기' }).click()
   await expect(other.getByRole('button', { name: '대화 파일 고르기' })).toBeVisible()
   expect(new URL(other.url()).hash).toBe('')
@@ -185,6 +188,77 @@ test('이름을 가린 링크에는 실명이 화면 어디에도 없다', async
   expect(text).toContain('수다왕 A')
   for (const name of SECRET_NAMES) for (const part of [name, name.slice(1)]) expect(text).not.toContain(part)
   await expect(other.getByRole('switch')).toHaveCount(0)
+})
+
+/** 이미지에 그려지는 글자를 모두 적어 둔다. PNG 안의 글자는 DOM으로 읽을 수 없다 */
+const recordInk = (page: Page) =>
+  page.addInitScript(() => {
+    const ink: string[] = ((window as any).ink = [])
+    const draw = CanvasRenderingContext2D.prototype.fillText
+    CanvasRenderingContext2D.prototype.fillText = function (text, x, y) {
+      ink.push(text)
+      draw.call(this, text, x, y)
+    }
+  })
+const ink = (page: Page) => page.evaluate(() => (window as any).ink.splice(0).join('\n') as string)
+
+for (const file of ['review-colon.txt', 'review-colon-ios.txt'])
+  test(`이름에 콜론이 있어도(${file}) 가린 카드 PNG·링크·확인 창에 이름이 없고, 짐작했다고 알린다`, async ({ page, context }) => {
+    await recordInk(page)
+    await page.goto('/')
+    await pick(page, file)
+    await expect(page.getByRole('heading', { name: '숫자가 정확하지 않을 수 있어요' })).toBeVisible()
+    await expect(page.getByText(/이름에 콜론.*12개/)).toBeVisible()
+    await pickYear(page)
+    await finishStory(page)
+    await cardSize(page, 1080, 1920)
+    expect(await ink(page)).toContain('김민지') // 기록이 실제로 되는지 확인
+    await page.getByRole('switch', { name: '이름 가리기' }).click()
+    await expect(card(page)).toHaveAttribute('alt', /수다왕 A/)
+    await expect.poll(async () => (await page.evaluate(() => (window as any).ink.join('|') as string)).includes('수다왕 A')).toBe(true)
+    await page.waitForTimeout(500)
+    await ink(page)
+    await page.getByText('정사각 1:1').click()
+    await cardSize(page, 1080, 1080)
+    const link = await copyLink(page)
+    const other = await context.newPage()
+    await other.goto(link)
+    const seen = (await finishStory(other)).join('\n')
+    const everything = [await ink(page), await card(page).getAttribute('alt'), seen, await other.locator('body').innerText()].join('\n')
+    expect(everything).toContain('등산')
+    for (const part of ['김민지', '민지', '박서연', '서연', '팀장']) expect(everything).not.toContain(part)
+  })
+
+test('가장 긴 메시지 장을 저장해도 이미지에는 원문이 없다', async ({ page }) => {
+  await recordInk(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await pick(page, 'review-secret.txt')
+  await expect(story(page)).toBeVisible()
+  const quote = story(page).getByText(/합성 비밀문장/).first()
+  for (let i = 0; i < 15 && !(await quote.count()); i++) {
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(50)
+  }
+  await expect(quote).toBeAttached()
+  await page.getByRole('button', { name: '이 장 저장' }).click()
+  await expect.poll(() => page.evaluate(() => (window as any).ink.join('\n') as string)).toContain('talkwrapped.com')
+  const drawn = await ink(page)
+  expect(drawn).toContain('130')
+  for (const part of ['비밀', '계좌', '긴 문장']) expect(drawn).not.toContain(part)
+})
+
+test('손상된 파일과 맞닿은 분할 파일은 결산 전에 알린다', async ({ page }) => {
+  await page.goto('/')
+  await pick(page, 'review-broken.csv')
+  await expect(page.getByText(/손상된 1줄을 읽지 못해/)).toBeVisible()
+  await page.getByRole('button', { name: '처음으로' }).click()
+  await pick(page, 'review-split1.txt', 'review-split2.txt')
+  await expect(page.getByText(/같은 메시지가 1개/)).toBeVisible()
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()
+  expect(violations.map((v) => v.id)).toEqual([])
+  await pickYear(page)
+  await expect(story(page)).toBeVisible()
 })
 
 test('깨진 링크와 모르는 버전은 오류 화면으로 간다', async ({ page }) => {

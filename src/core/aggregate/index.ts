@@ -33,6 +33,7 @@ export function chatInfo(chat: ParsedChat): ChatInfo {
     total,
     users: users.size,
     years: [...years].map(([year, count]) => ({ year, count })).toSorted((a, b) => b.year - a.year),
+    notes: chat.notes ?? {},
   }
 }
 

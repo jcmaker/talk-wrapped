@@ -7,6 +7,8 @@ import './story.css'
 
 export interface StoryProps {
   deck: Slide[]
+  /** 남이 보낸 링크로 연 결산인지. 모든 장에 표시한다 */
+  shared: boolean
   /** 마지막 장을 넘겼을 때 */
   onDone: () => void
   /** 닫기 */
@@ -29,7 +31,7 @@ const Icon = ({ d }: { d: string }) => (
 )
 const iconButton = 'grid size-12 shrink-0 place-items-center active:translate-y-0.5'
 
-export default function Story({ deck, onDone, onExit, onSaveSlide }: StoryProps) {
+export default function Story({ deck, shared, onDone, onExit, onSaveSlide }: StoryProps) {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [held, setHeld] = useState(false)
@@ -139,7 +141,10 @@ export default function Story({ deck, onDone, onExit, onSaveSlide }: StoryProps)
           ))}
         </div>
         <header className="flex shrink-0 items-center">
-          <p className="min-w-0 flex-1 truncate text-base font-bold">{slide.kicker}</p>
+          <div className="min-w-0 flex-1 leading-tight font-bold">
+            <p className="truncate text-base">{slide.kicker}</p>
+            {shared && <p className="truncate text-sm">공유받은 결산</p>}
+          </div>
           <button type="button" className={iconButton} aria-label={paused ? '재생' : '일시정지'} onClick={() => setPaused(!paused)}>
             <Icon d={paused ? 'M7 4v16l12-8z' : 'M8 4v16M16 4v16'} />
           </button>

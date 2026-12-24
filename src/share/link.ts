@@ -1,6 +1,8 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
+import { nameParts, showable } from '../core/aggregate/words.ts'
 import { AWARD_IDS } from '../core/awards.ts'
 import type { Member, Report, WordCount } from '../core/types.ts'
+import { PLAIN } from './plainWords.ts'
 
 export type ShareErrorCode =
   | 'link-broken' // 잘렸거나 손상·조작됨
@@ -57,6 +59,9 @@ function trim(r: Report): Report {
 }
 
 const day = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
+/** 읽을 때 거절하는 글자. 만들 때 미리 빼서 우리가 만든 링크를 우리가 못 여는 일을 막는다 */
+const UNSAFE = /[\p{Cc}\u2028-\u202e\u2066-\u2069]/gu
+const clean = (s: string, max: number) => s.replace(UNSAFE, ' ').slice(0, max)
 const words = (ws: WordCount[]) => [ws.map((w) => w.text), ws.map((w) => w.count)]
 
 function pack(full: Report): unknown[] {
@@ -64,7 +69,7 @@ function pack(full: Report): unknown[] {
   const from = day(r.from)
   const { streak, silence, longest } = r.records
   return [
-    r.title.slice(0, 60),
+    clean(r.title, 60),
     r.anonymous ? 1 : 0,
     r.year,
     from,
@@ -72,7 +77,7 @@ function pack(full: Report): unknown[] {
     TOTALS.map((k) => r.totals[k]),
     // 열 단위로 모으면 비슷한 숫자가 붙어 더 잘 압축된다
     [
-      r.members.map((m) => m.name.slice(0, 40)),
+      r.members.map((m) => clean(m.name, 40)),
       r.members.map((m) => m.messages),
       ...METRICS.map((k) => r.members.map((m) => m[k])),
       r.members.map((m) => m.replySec),
@@ -128,7 +133,7 @@ function int(v: unknown, max = 1e9, min = 0): number {
 const ints = (v: unknown, min: number, max = min) => arr(v, min, max).map((x) => int(x))
 function str(v: unknown, max: number, min = 1): string {
   // 제어문자·양방향 덮어쓰기 문자로 화면을 속이는 이름을 막는다
-  must(typeof v === 'string' && v.length >= min && v.length <= max && !/[\p{Cc}\u2028-\u202e\u2066-\u2069]/u.test(v))
+  must(typeof v === 'string' && v.length >= min && v.length <= max && v.search(UNSAFE) < 0)
   return v
 }
 const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
@@ -199,20 +204,24 @@ function unpack(raw: unknown): Report {
     return { member: who(m), length: int(len) }
   }
   const long = pair2(longest)
+  const anonymous = int(anon, 1) === 1
+  // 링크는 누구나 지어낼 수 있다. 파일을 분석할 때와 같은 단어 필터를 지나게 한다
+  const names = nameParts(members.map((m) => m.name))
+  const fine = (w: WordCount) => showable(w.text, names) && (!anonymous || PLAIN.has(w.text))
   return {
     title: str(title, 60, 0),
-    anonymous: int(anon, 1) === 1,
+    anonymous,
     year: y,
     from: date(from),
     to: date(from + span),
     totals,
-    members,
+    members: members.map((m) => (m.word && !fine(m.word) ? { ...m, word: null } : m)),
     peak: { date: at(peakAt), messages: int(peakN, totals.messages, 1) },
     heat: [...heat0].map(Number),
     months,
     hours,
     weekdays,
-    words: texts.map((w, i) => ({ text: str(w, 40), count: int(counts[i]) })),
+    words: texts.map((w, i) => ({ text: str(w, 40), count: int(counts[i]) })).filter(fine),
     longestLaugh: pair2(laugh),
     records: {
       streak: { from: at(streakAt), to: date(from + (streakAt as number) + days - 1), days },

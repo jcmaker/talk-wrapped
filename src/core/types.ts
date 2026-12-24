@@ -32,6 +32,15 @@ export interface Message {
   count: number
 }
 
+/** 파일만으로 확정할 수 없어 짐작했거나 빼고 센 것. 조용히 넘기지 않고 결산 전에 알린다 */
+export type NoteId =
+  | 'skipped' // 손상되어 읽지 못한 줄
+  | 'names' // 이름과 본문의 경계를 짐작한 메시지
+  | 'dates' // 본문인지 구조인지 모를 날짜·메시지 꼴의 줄
+  | 'repeats' // 분할 파일이 맞닿은 자리에서 중복인지 알 수 없어 모두 센 메시지
+/** 0인 항목은 넣지 않는다 */
+export type Notes = Partial<Record<NoteId, number>>
+
 export interface ParsedChat {
   format: ExportFormat
   /** 톡방 이름. 파일에 없으면 null */
@@ -39,6 +48,7 @@ export interface ParsedChat {
   users: string[]
   /** 시간순. 시스템 메시지(입장·퇴장·초대)는 들어 있지 않다 */
   messages: Message[]
+  notes?: Notes
 }
 
 export interface RawFile {
@@ -169,6 +179,7 @@ export interface ChatInfo {
   users: number
   /** 최신 연도부터 */
   years: { year: number; count: number }[]
+  notes: Notes
 }
 
 export type WorkerRequest =

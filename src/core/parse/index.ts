@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate'
-import type { Message, OnProgress, ParsedChat, RawFile } from '../types.ts'
+import type { Message, NoteId, Notes, OnProgress, ParsedChat, RawFile } from '../types.ts'
 import { ParseError } from '../types.ts'
 import { classify } from './common.ts'
 import type { ParsedFile, Row } from './common.ts'
@@ -31,35 +31,54 @@ export function parseFiles(files: RawFile[], onProgress?: OnProgress): ParsedCha
   if (filled.some((p) => p.format !== main.format || (p.title && main.title && p.title !== main.title))) throw new ParseError('mixed-files')
 
   const index = new Map<string, number>()
-  const messages = merge(filled).map(({ t, name, text }): Message => {
+  const notes: Notes = {}
+  for (const p of parts) for (const [id, n] of Object.entries(p.notes) as [NoteId, number][]) notes[id] = (notes[id] ?? 0) + n
+  const { rows, repeats } = merge(filled)
+  if (repeats) notes.repeats = repeats
+  const messages = rows.map(({ t, name, text }): Message => {
     let user = index.get(name)
     if (user === undefined) index.set(name, (user = index.size))
     return { t, user, ...classify(text) }
   })
   onProgress?.(1)
-  return { format: main.format, title: main.title, users: [...index.keys()], messages }
+  return { format: main.format, title: main.title, users: [...index.keys()], messages, notes }
 }
 
 const biggest = (parts: ParsedFile[]) => parts.reduce((a, b) => (b.rows.length > a.rows.length ? b : a))
 
-/** 시간순으로 합친다. 같은 메시지는 "한 파일 안에서 가장 많이 나온 횟수"만큼만 남겨 파일 간 중복만 지운다 */
-function merge(parts: ParsedFile[]): Row[] {
-  const sorted = parts.map((p) => p.rows.toSorted((a, b) => a.t - b.t))
-  if (sorted.length === 1) return sorted[0]!
-  const total = new Map<string, number>()
-  const out: Row[] = []
-  for (const rows of sorted.toSorted((a, b) => a[0]!.t - b[0]!.t)) {
-    const here = new Map<string, number>()
-    for (const row of rows) {
-      const key = `${row.t}\n${row.name}\n${row.text}`
-      const n = (here.get(key) ?? 0) + 1
-      here.set(key, n)
-      if (n <= (total.get(key) ?? 0)) continue
-      total.set(key, n)
-      out.push(row)
+const keyOf = (r: Row) => `${r.t}\n${r.name}\n${r.text}`
+const tally = (rows: Row[]) => {
+  const n = new Map<string, number>()
+  for (const r of rows) n.set(keyOf(r), (n.get(keyOf(r)) ?? 0) + 1)
+  return n
+}
+
+/**
+ * 시간순으로 합친다. 내보내기는 시간순이므로, 뒤 파일이 앞 파일의 끝보다 **먼저** 시작할 때만 두 파일이 정말 겹친 것이다.
+ * 그 구간은 두 파일이 모두 담고 있으니 같은 메시지를 "한 파일 안에서 가장 많이 나온 횟수"만큼만 남긴다.
+ * 같은 분에 맞닿기만 했으면 이어진 것인지 겹친 것인지 알 수 없다. 지우지 않고 개수를 알린다.
+ */
+function merge(parts: ParsedFile[]): { rows: Row[]; repeats: number } {
+  const sorted = parts.map((p) => p.rows.toSorted((a, b) => a.t - b.t)).toSorted((a, b) => a[0]!.t - b[0]!.t || b.length - a.length)
+  let out = sorted[0]!
+  let repeats = 0
+  for (const rows of sorted.slice(1)) {
+    const start = rows[0]!.t
+    const end = out.at(-1)!.t
+    const have = tally(out.filter((r) => r.t >= start))
+    if (start >= end) {
+      for (const [key, n] of tally(rows.filter((r) => r.t === end))) repeats += Math.min(n, have.get(key) ?? 0)
+      out = [...out, ...rows]
+      continue
     }
+    const fresh = rows.filter((r) => {
+      const left = r.t <= end ? (have.get(keyOf(r)) ?? 0) : 0
+      if (left) have.set(keyOf(r), left - 1)
+      return !left
+    })
+    out = [...out, ...fresh].toSorted((a, b) => a.t - b.t)
   }
-  return out.toSorted((a, b) => a.t - b.t)
+  return { rows: out, repeats }
 }
 
 const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && ((b[2] === 3 && b[3] === 4) || (b[2] === 5 && b[3] === 6))

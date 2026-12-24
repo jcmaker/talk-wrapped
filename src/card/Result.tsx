@@ -97,6 +97,11 @@ export default function Result({ report, source, onAnonymousChange, onReplay, on
       <div className="mx-auto grid max-w-5xl gap-8 px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))] lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-14 lg:pt-12">
         <section aria-label="카드 미리보기" className="lg:sticky lg:top-12 lg:self-start">
           <h1 className="mb-5 font-display text-4xl leading-tight lg:text-5xl">결산 카드가 나왔어요</h1>
+          {source === 'link' && (
+            <p className="mb-5 border-y-2 border-fg py-2">
+              <strong>공유받은 결산</strong> · 링크를 만든 사람이 적은 내용이에요. 실제 대화인지는 확인할 수 없어요.
+            </p>
+          )}
           <div className={`mx-auto grid place-items-center border-3 border-fg lg:mx-0 ${ratio === '9:16' ? 'aspect-9/16 w-[min(100%,20rem)] lg:w-[min(100%,calc((100dvh-13rem)*9/16))]' : 'aspect-square w-full max-w-md'}`}>
             {card ? (
               <img src={card.url} alt={summary} width={WIDTH} height={HEIGHT[card.ratio]} className="size-full object-contain" />
@@ -182,12 +187,15 @@ export default function Result({ report, source, onAnonymousChange, onReplay, on
 
 function HideNames({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-12 w-full items-center justify-between gap-4 text-left font-bold">
-      이름 가리기
-      <span aria-hidden="true" className={`flex h-8 w-14 shrink-0 border-2 border-fg p-1 ${on ? 'justify-end bg-fg' : ''}`}>
-        <span className={`w-5 ${on ? 'bg-bg' : 'bg-fg'}`} />
-      </span>
-    </button>
+    <div>
+      <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-12 w-full items-center justify-between gap-4 text-left font-bold">
+        이름 가리기
+        <span aria-hidden="true" className={`flex h-8 w-14 shrink-0 border-2 border-fg p-1 ${on ? 'justify-end bg-fg' : ''}`}>
+          <span className={`w-5 ${on ? 'bg-bg' : 'bg-fg'}`} />
+        </span>
+      </button>
+      <p className="text-sm">켜면 단어도 이름으로 보기 어려운 흔한 말만 남겨요.</p>
+    </div>
   )
 }
 
