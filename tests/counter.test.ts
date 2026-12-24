@@ -48,24 +48,25 @@ test('분석 완료는 형식과 구간을 따로 센다. 정확한 수는 구�
 
 test('통계는 비밀번호가 있어야 보이고 표·JSON·CSV로 준다', async () => {
   await send('visit')
-  for (const auth of ['', 'Basic', `Basic ${btoa('any:wrong')}`, 'Bearer', 'Bearer x', `Weird ${btoa('any:secret')}`, `Basic ${btoa('secret')}`, 'Bearer secret x']) expect((await stats('', auth)).status, auth).toBe(401)
+  const bad = ['', 'Basic', `Basic ${btoa('any:wrong')}`, 'Bearer', 'Bearer x', `Weird ${btoa('any:secret')}`, `Basic ${btoa('secret')}`, 'Bearer secret x']
+  expect(await Promise.all(bad.map(async (auth) => (await stats('', auth)).status))).toEqual(bad.map(() => 401))
   expect((await stats('', 'Bearer secret')).status).toBe(200)
   expect(await (await stats('')).text()).toContain('<td>visit</td><td>1</td><td>1</td>')
   expect(await (await stats('?format=csv')).text()).toMatch(/^day,event,count\n\d{4}-\d\d-\d\d,visit,1$/)
 })
 
-test('비밀번호를 계속 틀리면 1분 동안 맞는 것도 보지 않는다', async () => {
-  let now = 1_800_000_000_000
-  vi.spyOn(Date, 'now').mockImplementation(() => now)
-  const codes = []
-  for (let i = 0; i < 12; i++) codes.push((await stats('', `Bearer wrong-${i}`)).status)
-  expect(codes).toEqual([...Array<number>(10).fill(401), 429, 429])
-  expect((await stats()).status).toBe(429)
-  expect((await fetch(`${base}/stats`)).status).toBe(401) // 비밀번호를 묻는 첫 요청은 세지 않는다
-  expect(await send('visit')).toBe(204)
-  now += 60_000
+test('틀린 비밀번호는 늦게 답하고, 아무리 틀려도 맞는 비밀번호는 바로 답한다', async () => {
+  const start = performance.now()
+  const wrong = Promise.all(Array.from({ length: 60 }, (_, i) => stats('', `Bearer wrong-${i}`).then((r) => r.status)))
+  await vi.waitFor(async () => expect((await stats('', 'Bearer x')).status).toBe(429)) // 대기 자리가 다 찼다
   expect((await stats()).status).toBe(200)
-  vi.restoreAllMocks()
+  expect((await fetch(`${base}/stats`)).status).toBe(401)
+  expect(await send('visit')).toBe(204)
+  expect(performance.now() - start).toBeLessThan(900)
+  const codes = await wrong
+  expect(performance.now() - start).toBeGreaterThan(900)
+  expect(new Set(codes)).toEqual(new Set([401, 429]))
+  expect((await stats('', 'Bearer x')).status).toBe(401) // 자리는 비워진다
 })
 
 test('다시 켜도 숫자가 남고, 비밀번호를 정하지 않으면 통계가 없다', async () => {

@@ -1,5 +1,6 @@
 import { yearWord, type Report, type Slide } from '../core/types.ts'
 import { AWARDS } from '../core/awards.ts'
+import { chars } from '../core/text.ts'
 
 /** canvas를 모르는 순수 계산: 무엇을(cardModel) 어디에(layout*) 얼마나 크게(fitText·wrapText) */
 
@@ -17,10 +18,6 @@ export const SAFE: Record<Ratio, Rect> = {
 // ── 글자 맞춤 ───────────────────────────────────────────────
 /** 글자 크기 size로 그렸을 때의 너비 */
 export type Measure = (text: string, size: number) => number
-
-const segmenter = new Intl.Segmenter('ko', { granularity: 'grapheme' })
-/** 이모지·조합 문자가 쪼개지지 않는 글자 단위 */
-const chars = (text: string) => Array.from(segmenter.segment(text), (s) => s.segment)
 
 export function ellipsize(text: string, fits: (t: string) => boolean): string {
   if (fits(text)) return text

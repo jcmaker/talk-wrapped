@@ -258,6 +258,20 @@ describe('ios', () => {
     expect(lines(chat).map((l) => l[2])).toEqual(['안녕', 'ㅋㅋ', 'ㅋㅋ', '뭐해', '산책', '굿모닝'])
     expect(parseFiles([b, a])).toEqual(chat)
   })
+  test('분할 파일 여럿: 겹친 조각, 맞닿은 조각, 통째로 든 조각을 섞어도 한 번씩만 센다', () => {
+    const at = (m: number, text: string) => `2026년 4월 16일 오전 9:${String(m).padStart(2, '0')}, 가 : ${text}`
+    const file = (...rows: string[]) => raw(`방 님과 카카오톡 대화\n저장한 날짜 : 2026년 12월 1일 오후 1:00\n\n${rows.join('\n')}`)
+    const parts = [
+      file(at(1, 'a'), at(3, 'ㅋ'), at(3, 'ㅋ'), at(5, 'b')),
+      file(at(3, 'ㅋ'), at(3, 'ㅋ'), at(3, 'ㅋ'), at(4, 'c'), at(5, 'b'), at(7, 'd')),
+      file(at(2, 'e'), at(3, 'ㅋ')),
+      file(at(7, 'd'), at(8, 'f')), // 끝과 맞닿기만 했다: 지우지 않고 알린다
+    ]
+    const chat = parseFiles(parts)
+    expect(chat.messages.map((m) => m.text).join('')).toBe('aeㅋㅋㅋcbddf')
+    expect(chat.notes!.repeats).toBe(1)
+    expect(parseFiles(parts.toReversed())).toEqual(chat)
+  })
 })
 
 describe('zip', () => {

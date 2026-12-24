@@ -218,3 +218,85 @@ test('계산이 끝나지 않으면 멈추고 알린다', async ({ page }) => {
   await page.clock.fastForward(2000)
   await expect(page.getByRole('heading', { name: '계산이 끝나지 않아요' })).toBeVisible()
 })
+
+test('카카오톡 안: 저장 안내창은 뒤로 가면 닫히고, 늦게 만들어진 이미지도 띄우지 않는다', async ({ browser, baseURL, live }) => {
+  const context = await browser.newContext({
+    baseURL,
+    hasTouch: true,
+    isMobile: browser.browserType().name() !== 'firefox',
+    viewport: { width: 390, height: 844 },
+    userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36;KAKAOTALK 2610000',
+  })
+  if (live) await context.route('**/e', (route) => route.fulfill({ status: 204 }))
+  const page = await context.newPage()
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined })
+    const revoke = URL.revokeObjectURL
+    URL.revokeObjectURL = (url) => {
+      ;((window as any).revoked ??= []).push(url)
+      revoke.call(URL, url)
+    }
+  })
+  await page.goto('/')
+  await upload(page, A)
+  await expect(story(page)).toBeVisible()
+  const dialog = page.getByRole('dialog', { name: '이미지 저장' })
+  await page.getByRole('button', { name: '이 장 저장' }).click()
+  await expect(dialog).toBeVisible()
+  const src = await dialog.locator('img').getAttribute('src')
+  await page.goBack()
+  await expect(page.locator('h1')).toBeVisible()
+  await expect(page.locator('dialog[aria-label="이미지 저장"]')).toHaveCount(0)
+  expect(await page.evaluate(() => (window as any).revoked)).toContain(src)
+
+  // 이미지를 만드는 사이에 나간 경우
+  await upload(page, A)
+  await expect(story(page)).toBeVisible()
+  await page.evaluate(() => {
+    const toBlob = HTMLCanvasElement.prototype.toBlob
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+      toBlob.call(this, (b) => setTimeout(() => (done(b), ((window as any).drawn = true)), 700), ...rest)
+    }
+  })
+  await page.getByRole('button', { name: '이 장 저장' }).click()
+  await page.goBack()
+  await page.waitForFunction(() => (window as any).drawn)
+  await page.waitForTimeout(200)
+  await expect(page.locator('dialog[aria-label="이미지 저장"]')).toHaveCount(0)
+  await context.close()
+})
+
+test('글꼴을 받다 실패하면 다음에 다시 받는다', async ({ page, context }) => {
+  const full = /(?:PretendardVariable|gasoek-one-korean-400-normal)-[\w-]+\.woff2$/
+  let blocked = 0
+  await context.route(full, (route) => (blocked++, route.abort()))
+  await page.goto('/')
+  await expect.poll(() => blocked, { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
+  await context.unroute(full)
+  await upload(page, A)
+  await expect(story(page)).toBeVisible()
+  await warmed(page)
+})
+
+test('어느 화면에 파일을 떨어뜨려도 브라우저가 열지 않는다', async ({ page }) => {
+  const drop = () =>
+    page.evaluate(() => {
+      const data = new DataTransfer()
+      data.items.add(new File(['x'], 'x.txt', { type: 'text/plain' }))
+      return ['dragover', 'drop'].map((type) => !document.body.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data })))
+    })
+  await page.goto('/')
+  await upload(page, A)
+  await expect(story(page)).toBeVisible()
+  expect(await drop()).toEqual([true, true])
+  await expect(story(page)).toBeVisible() // 새로 분석하지도 않는다
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await expect(done(page)).toBeVisible()
+  expect(await drop()).toEqual([true, true])
+  await page.getByRole('button', { name: '내 톡방으로 해보기' }).or(page.getByRole('button', { name: '다른 톡방' })).first().click()
+  const years = ['2025', '2026'].map((y) => `${y}년 4월 16일 오전 9:10, 가 : 안녕`).join('\n')
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'talk.txt', mimeType: 'text/plain', buffer: Buffer.from(`방 님과 카카오톡 대화\n저장한 날짜 : 2026년 12월 1일 오후 1:00\n\n${years}`) })
+  await expect(page.getByRole('heading', { name: '어느 해를 결산할까요' })).toBeVisible()
+  expect(await drop()).toEqual([true, true])
+})

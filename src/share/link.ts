@@ -1,7 +1,7 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
 import { nameParts, showable } from '../core/aggregate/words.ts'
 import { AWARD_IDS } from '../core/awards.ts'
-import { cleanLine, NO_NAME } from '../core/text.ts'
+import { cleanLine, cut, NO_NAME } from '../core/text.ts'
 import type { Member, Report, WordCount } from '../core/types.ts'
 import { isAlias } from './anonymize.ts'
 import { PLAIN } from './plainWords.ts'
@@ -82,7 +82,7 @@ function pack(full: Report): unknown[] {
       r.members.map((m) => m.messages),
       ...METRICS.map((k) => r.members.map((m) => m[k])),
       r.members.map((m) => m.replySec),
-      r.members.map((m) => m.word?.text.slice(0, 40) ?? 0),
+      r.members.map((m) => (m.word ? cut(m.word.text, 40) : 0)),
       r.members.map((m) => m.word?.count ?? 0),
       r.members.map((m) => AWARD_IDS.indexOf(m.award.id)),
       r.members.map((m) => m.award.value),
@@ -92,7 +92,7 @@ function pack(full: Report): unknown[] {
     r.months,
     r.hours,
     r.weekdays,
-    words(r.words.map((w) => ({ ...w, text: w.text.slice(0, 40) }))),
+    words(r.words.map((w) => ({ ...w, text: cut(w.text, 40) }))),
     r.longestLaugh && [r.longestLaugh.member, r.longestLaugh.length],
     [day(streak.from) - from, streak.days],
     silence && [day(silence.from) - from, day(silence.to) - from, silence.hours],

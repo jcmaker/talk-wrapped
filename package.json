@@ -14,7 +14,8 @@
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "deploy": "node scripts/deploy.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
