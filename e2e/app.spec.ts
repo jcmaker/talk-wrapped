@@ -235,6 +235,24 @@ test('카카오톡 안에서는 다른 브라우저로 열기를 안내한다', 
   await context.close()
 })
 
+test('동작 줄이기에서는 장을 넘겨도 앞 장의 색이 남지 않는다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.getByRole('button', { name: '샘플로 체험하기' }).click()
+  await expect(story(page)).toBeVisible()
+  const transitions = await page.evaluate(async () => {
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    let most = 0
+    for (let i = 0; i < 10; i++) {
+      await new Promise(requestAnimationFrame)
+      most = Math.max(most, document.getAnimations().filter((a) => a instanceof CSSTransition).length)
+    }
+    return most
+  })
+  await expect(page.getByText(/중 2장/)).toBeAttached()
+  expect(transitions).toBe(0)
+})
+
 test('자동 접근성 검사(axe): 랜딩·스토리 전 장·결과·오류', async ({ page }) => {
   test.setTimeout(90_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })

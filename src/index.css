@@ -73,6 +73,7 @@
   *, ::before, ::after {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
-    transition-duration: 0.01ms !important;
+    /* duration만 줄이면 기본값 all 때문에 없던 색 전환이 생겨 앞 장 글자색이 남는다 */
+    transition: none !important;
   }
 }
