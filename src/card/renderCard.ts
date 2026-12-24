@@ -18,7 +18,7 @@ export async function renderCard(report: Report, tone: ToneId, ratio: Ratio): Pr
   if (tall) p.backdrop(model.year)
 
   // 머리줄
-  p.text('톡 연말결산', at.head.x, at.head.y + 2, { size: tall ? 50 : 40, color: fg, face: 'display' })
+  p.text('톡 연말결산', at.head.x, at.head.y + 4, { size: tall ? 44 : 36, color: fg })
   p.text(model.period, at.head.x + at.head.w, at.head.y + 8, { size: small, color: fg, align: 'right' })
   p.rect({ ...at.head, y: at.head.y + at.head.h - 6, h: 6 }, fg)
 

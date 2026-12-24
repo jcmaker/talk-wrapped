@@ -38,7 +38,7 @@ export async function renderSlide(slide: Slide): Promise<Blob> {
     p.ctx.restore()
   }
   p.rect({ ...at.foot, h: 6 }, fg)
-  p.text('톡 연말결산', at.foot.x, at.foot.y + 20, { size: 38, color: fg, face: 'display' })
+  p.text('톡 연말결산', at.foot.x, at.foot.y + 20, { size: 34, color: fg })
   return p.toBlob()
 }
 
