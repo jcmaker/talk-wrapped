@@ -1,13 +1,17 @@
 import type { Slide } from '../core/types.ts'
+import { track } from '../events.ts'
 import { renderSlide } from './renderSlide.ts'
 import { downloadImage, isKakao, shareImage } from './shareImage.ts'
 
 /** 슬라이드 한 장을 9:16 PNG로 만들어 공유 시트 또는 다운로드로 넘긴다 */
 export async function saveSlide(slide: Slide): Promise<void> {
   const file = new File([await renderSlide(slide)], `talk-wrapped-${slide.id}.png`, { type: 'image/png' })
-  if (!matchMedia('(pointer: coarse)').matches) return downloadImage(file)
+  if (!matchMedia('(pointer: coarse)').matches) {
+    downloadImage(file)
+    return track('slide_save')
+  }
   try {
-    await shareImage(file)
+    if ((await shareImage(file)) !== 'cancelled') track('slide_save')
   } catch (e) {
     if (!isKakao()) throw e
     showLongPress(file, `${slide.kicker}. ${slide.title}`)

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Report, ToneId } from '../core/types.ts'
+import { track } from '../events.ts'
 import { makeShareLink } from '../share/link.ts'
 import { shareOrigin } from '../site.ts'
 import { Button } from '../ui/Button.tsx'
@@ -69,12 +70,14 @@ export default function Result({ report, source, onAnonymousChange, onReplay, on
   const save = () => {
     if (!file) return
     downloadImage(file)
+    track('card_save')
     setStatus('이미지를 저장했어요.')
   }
   const share = async () => {
     if (!file) return
     try {
       const outcome = await shareImage(file)
+      if (outcome !== 'cancelled') track('card_save')
       setStatus(outcome === 'shared' ? '공유했어요.' : outcome === 'downloaded' ? '공유 창을 열지 못해 이미지로 저장했어요.' : '')
     } catch {
       setStatus('공유 창을 열지 못했어요. 카드를 길게 눌러 저장해 주세요.')
@@ -216,8 +219,10 @@ function LinkDialog({ report, onAnonymousChange, onClose }: { report: Report; on
     try {
       await navigator.clipboard.writeText(link)
       copied.current = true
+      track('link_create')
       dialog.current?.close()
     } catch {
+      if (!manual) track('link_create') // 직접 복사할 링크를 보여 준다
       setManual(true)
     }
   }

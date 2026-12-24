@@ -1,5 +1,6 @@
 import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type ChatInfo, type Report, type Slide, THIS_YEAR, type WorkerRequest, type WorkerResponse } from './core/types.ts'
+import { analyzed, track } from './events.ts'
 import { ErrorScreen, type ErrorScreenProps } from './landing/ErrorScreen.tsx'
 import Landing from './landing/Landing.tsx'
 import { Loading, type LoadingProps } from './landing/Loading.tsx'
@@ -64,19 +65,26 @@ function Main() {
   const [anonymous, setAnonymous] = useState(false)
   const [notice, setNotice] = useState('')
   const worker = useRef<Worker | null>(null)
+  const visited = useRef(false)
+  const finished = useRef<Loaded | null>(null)
 
   const getWorker = useCallback(() => {
     if (worker.current) return worker.current
     const w = new Worker(new URL('./core/worker.ts', import.meta.url), { type: 'module' })
     const ask = (msg: WorkerRequest) => w.postMessage(msg)
+    let info: ChatInfo
     w.addEventListener('message', ({ data }: MessageEvent<WorkerResponse>) => {
       if (data.type === 'progress') setView({ at: 'loading', phase: data.phase, ratio: data.ratio })
       else if (data.type === 'error') setView({ at: 'error', code: data.code })
       else if (data.type === 'report') {
+        track(analyzed(info))
         setLoaded({ report: data.report, source: 'file' })
         setView({ at: 'story' })
-      } else if (data.info.years.length === 1 && !Object.keys(data.info.notes).length) ask({ type: 'report', year: data.info.years[0]!.year })
-      else setView({ at: 'years', info: data.info })
+      } else {
+        info = data.info
+        if (info.years.length === 1 && !Object.keys(info.notes).length) ask({ type: 'report', year: info.years[0]!.year })
+        else setView({ at: 'years', info })
+      }
     })
     w.addEventListener('error', () => setView({ at: 'error', code: 'crash' }))
     worker.current = w
@@ -112,6 +120,16 @@ function Main() {
     }
   }, [getWorker, reset])
 
+  // 페이지를 한 번 여는 동안 랜딩은 한 번만 센다
+  useEffect(() => {
+    if (view.at !== 'landing' || visited.current) return
+    visited.current = true
+    track('visit')
+  }, [view.at])
+  useEffect(() => {
+    if (loaded?.source === 'link') track('link_open')
+  }, [loaded])
+
   // 화면이 바뀔 때마다 맨 위로
   useEffect(() => {
     scrollTo(0, 0)
@@ -133,6 +151,7 @@ function Main() {
     getWorker().postMessage({ type: 'load', files } satisfies WorkerRequest)
   }
   const openSample = async () => {
+    track('sample_start')
     leaveLanding()
     setView({ at: 'loading', phase: 'count', ratio: 0.5 })
     try {
@@ -159,7 +178,12 @@ function Main() {
         <StoryView
           report={report}
           shared={loaded.source === 'link'}
-          onDone={() => setView({ at: 'result' })}
+          onDone={() => {
+            // 다시 보기는 세지 않는다
+            if (finished.current !== loaded) track('story_end')
+            finished.current = loaded
+            setView({ at: 'result' })
+          }}
           onExit={() => setView({ at: 'result' })}
           onSaveSlide={(slide) => {
             setNotice('')

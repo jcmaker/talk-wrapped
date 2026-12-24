@@ -126,8 +126,8 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
           <ul className="mt-8 text-lg lg:mt-0 lg:self-end">
             {[
               '분석은 이 브라우저 안에서만 합니다.',
-              '대화를 서버로 보내는 기능 자체가 없습니다.',
-              '외부로 연결하지 못하도록 브라우저에 막아 두었습니다. (CSP connect-src ‘none’)',
+              '대화를 서버로 보내는 기능 자체가 없습니다. 서버는 방문과 기능 사용 횟수만 셉니다.',
+              '대화 파일을 읽는 코드는 어디로도 연결하지 못하고, 페이지도 다른 사이트로는 연결하지 못하게 브라우저에 막아 두었습니다. (CSP connect-src)',
               '페이지를 열어 둔 채 비행기 모드로 바꿔도 분석됩니다. 직접 해 보셔도 좋습니다.',
               '창을 닫으면 사라집니다.',
             ].map((fact) => (

@@ -69,33 +69,62 @@ test('샘플 체험 → 스토리 끝까지 → 카드 두 비율과 저장', as
   expect(errors).toEqual([])
 })
 
-test('파일을 올린 뒤 밖으로 나가는 요청이 없고, 시도해도 막힌다', async ({ page }) => {
-  await page.goto('/')
-  const { origin } = new URL(page.url())
+/** 받은 이벤트 본문을 모은다. 배포된 주소의 숫자를 테스트가 올리지 않도록 서버로는 보내지 않는다 */
+async function catchEvents(page: Page): Promise<string[]> {
+  const got: string[] = []
+  await page.context().route('**/e', (route) => {
+    got.push(route.request().postData() ?? '')
+    return route.fulfill({ status: 204 })
+  })
+  return got
+}
+const REMOTE = !!process.env.E2E_BASE_URL && !process.env.E2E_BASE_URL.includes('localhost')
+test.beforeEach(async ({ context }) => {
+  if (REMOTE) await context.route('**/e', (route) => route.fulfill({ status: 204 }))
+})
+
+test('파일을 올린 뒤 나가는 것은 정적 파일과 정해진 이벤트 이름뿐이고, 다른 출처는 막힌다', async ({ page }) => {
+  const events: string[] = []
   const sent: string[] = []
+  const seen: string[] = []
+  const origin = new URL(test.info().project.use.baseURL!).origin
   page.context().on('request', (r) => {
     const url = new URL(r.url())
-    // 허용: 같은 주소의 정적 파일을 본문·쿼리 없이 GET, 그리고 브라우저 안의 blob/data
-    const local = ['blob:', 'data:'].includes(url.protocol)
-    const asset = url.origin === origin && r.method() === 'GET' && r.postData() === null && url.search === '' && /^\/assets\/[\w.[\]-]+$/.test(url.pathname)
-    if (!local && !asset) sent.push(`${r.method()} ${r.url()}`)
+    if (['blob:', 'data:'].includes(url.protocol)) return
+    seen.push(`${decodeURIComponent(r.url())} ${JSON.stringify(r.headers())} ${r.postData() ?? ''}`)
+    const own = url.origin === origin && url.search === ''
+    const asset = own && r.method() === 'GET' && r.postData() === null && /^\/(assets\/[\w.[\]-]+|[\w.-]*)$/.test(url.pathname)
+    const event = own && r.method() === 'POST' && url.pathname === '/e'
+    if (event) events.push(r.postData() ?? '')
+    else if (!asset) sent.push(`${r.method()} ${r.url()}`)
   })
   page.on('websocket', (ws) => sent.push(`WS ${ws.url()}`))
 
+  await page.goto('/')
   await pick(page, 'mac.csv')
   await pickYear(page)
   await finishStory(page)
   await cardSize(page, 1080, 1920)
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '이미지 저장' }).click()])
   await copyLink(page)
+  await page.getByRole('button', { name: '처음부터 다시 보기' }).click()
+  await finishStory(page) // 다시 본 것은 세지 않는다
+  await expect.poll(() => events).toEqual(['visit', 'analyze_done mac people_3-9 messages_under_1000', 'story_end', 'card_save', 'link_create'])
   expect(sent).toEqual([])
 
-  // 정책이 실제로 막는지: 페이지 안에서 일부러 내보내 본다
-  const leaks = await page.evaluate(async (own) => {
+  // 요청의 주소·헤더·본문 어디에도 픽스처에서 나온 말이 없다
+  const text = readFileSync(fixture('mac.csv'), 'utf8')
+  const words = [...new Set(text.match(/[가-힣]{2,}/g))]
+  expect(words).toEqual(expect.arrayContaining(SECRET_NAMES))
+  const all = seen.join('\n')
+  expect([...words, 'mac.csv'].filter((w) => all.includes(w) || all.includes(encodeURIComponent(w)))).toEqual([])
+
+  // 정책이 실제로 막는지: 페이지와 Worker 안에서 일부러 내보내 본다
+  const leaks = await page.evaluate(async () => {
     const blocked: string[] = []
     document.addEventListener('securitypolicyviolation', (e) => blocked.push(e.effectiveDirective))
     const results = await Promise.all([
       fetch('https://example.com/x', { method: 'POST', body: 'x', mode: 'no-cors' }).then(() => 'sent', () => 'blocked'),
-      fetch(`${own}/x`, { method: 'POST', body: 'x' }).then(() => 'sent', () => 'blocked'),
       new Promise((r) => {
         const img = new Image()
         img.addEventListener('load', () => r('sent'))
@@ -105,8 +134,47 @@ test('파일을 올린 뒤 밖으로 나가는 요청이 없고, 시도해도 �
     ])
     await new Promise((r) => setTimeout(r, 200))
     return { results, blocked: [...new Set(blocked)].toSorted() }
-  }, origin)
-  expect(leaks).toEqual({ results: ['blocked', 'blocked', 'blocked'], blocked: ['connect-src', 'img-src'] })
+  })
+  expect(leaks).toEqual({ results: ['blocked', 'blocked'], blocked: ['connect-src', 'img-src'] })
+  // 대화 원문은 Worker에만 있다. Worker는 같은 출처로도 보내지 못한다(배포 컨테이너의 Caddyfile이 준 정책)
+  if (process.env.E2E_BASE_URL) {
+    const [worker] = page.workers()
+    const own = await worker!.evaluate((to) => fetch(to, { method: 'POST', body: 'x' }).then(() => 'sent', () => 'blocked'), `${origin}/e`)
+    expect(own).toBe('blocked')
+  }
+})
+
+test('샘플·장 저장·링크 열기를 세고, 막히거나 추적 거부여도 그대로 돈다', async ({ page, context, browser, baseURL }) => {
+  const events = await catchEvents(page)
+  await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { value: () => false })) // 공유 창은 자동으로 닫을 수 없다
+  await page.goto('/')
+  await page.getByRole('button', { name: '샘플로 체험하기' }).click()
+  await expect(story(page)).toBeVisible()
+  await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '이 장 저장' }).click()])
+  await finishStory(page)
+  const link = await copyLink(page)
+  await expect.poll(() => events).toEqual(['visit', 'sample_start', 'slide_save', 'story_end', 'link_create'])
+  events.length = 0
+  const other = await context.newPage()
+  await other.goto(link)
+  await expect(story(other)).toBeVisible()
+  await expect.poll(() => events).toEqual(['link_open'])
+
+  for (const optOut of [false, true]) {
+    const next = await browser.newContext({ baseURL })
+    const hits: string[] = []
+    await next.route('**/e', (route) => {
+      hits.push(route.request().url())
+      return route.abort()
+    })
+    if (optOut) await next.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }))
+    const p = await next.newPage()
+    await p.goto('/')
+    await p.getByRole('button', { name: '샘플로 체험하기' }).click()
+    await finishStory(p)
+    expect(hits.length > 0).toBe(!optOut)
+    await next.close()
+  }
 })
 
 for (const file of ['mac.csv', 'windows.txt', 'android.txt', 'ios.txt'])

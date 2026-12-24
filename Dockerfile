@@ -8,6 +8,16 @@ ARG VITE_SITE_URL
 ARG RAILWAY_PUBLIC_DOMAIN
 RUN npm run build
 
-FROM caddy:2-alpine
+FROM caddy:2-alpine AS caddy
+
+FROM node:22-alpine
+WORKDIR /app
+COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY Caddyfile /etc/caddy/Caddyfile
+COPY package.json ./
+COPY server ./server
+COPY src/events.ts ./src/events.ts
 COPY --from=build /app/dist /srv
+RUN mkdir -p /data
+# 카운터가 죽어도 사이트는 떠 있고 카운터만 다시 켠다. 저장소는 /data(Railway 볼륨)
+CMD ["sh", "-c", "(while :; do node --disable-warning=ExperimentalWarning server/counter.ts; sleep 2; done) & exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
