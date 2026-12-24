@@ -7,6 +7,7 @@ import { Loading, type LoadingProps } from './landing/Loading.tsx'
 import { YearPicker } from './landing/YearPicker.tsx'
 import { anonymize } from './share/anonymize.ts'
 import { readShareLink } from './share/link.ts'
+import { toneStyle } from './ui/tones.ts'
 
 const loadStory = () => Promise.all([import('./story/Story.tsx'), import('./story/deck.ts')])
 const loadResult = () => import('./card/Result.tsx')
@@ -172,7 +173,7 @@ function Main() {
   return (
     <Suspense fallback={<Loading phase="count" ratio={1} />}>
       {view.at === 'story' && notice && (
-        <output className="fixed inset-x-4 bottom-20 z-10 mx-auto block max-w-sm bg-[#14122b] p-4 text-center font-bold text-white">{notice}</output>
+        <output style={toneStyle('night')} className="fixed inset-x-4 bottom-20 z-10 mx-auto block max-w-sm bg-bg p-4 text-center font-bold text-fg">{notice}</output>
       )}
       {view.at === 'story' ? (
         <StoryView

@@ -1,5 +1,6 @@
 import type { Slide } from '../core/types.ts'
 import { track } from '../events.ts'
+import { toneStyle } from '../ui/tones.ts'
 import { renderSlide } from './renderSlide.ts'
 import { downloadImage, isKakao, shareImage } from './shareImage.ts'
 
@@ -21,7 +22,8 @@ export async function saveSlide(slide: Slide): Promise<void> {
 /** 카카오톡 안에서는 저장할 방법이 길게 누르기뿐이라 이미지를 화면에 띄운다 */
 function showLongPress(file: File, alt: string) {
   const dialog = document.createElement('dialog')
-  dialog.className = 'm-auto max-h-dvh w-full max-w-sm bg-white p-4 text-center font-bold text-black backdrop:bg-black/80'
+  dialog.className = 'm-auto max-h-dvh w-full max-w-sm bg-bg p-4 text-center font-bold text-fg backdrop:bg-ink/80'
+  for (const [name, value] of Object.entries(toneStyle('night'))) dialog.style.setProperty(name, value)
   dialog.setAttribute('aria-label', '이미지 저장')
   const guide = document.createElement('p')
   guide.textContent = '이미지를 길게 눌러 저장하세요'
@@ -32,7 +34,7 @@ function showLongPress(file: File, alt: string) {
   const close = document.createElement('button')
   close.type = 'button'
   close.textContent = '닫기'
-  close.className = 'min-h-12 w-full bg-black text-white'
+  close.className = 'min-h-12 w-full bg-fg text-bg'
   close.addEventListener('click', () => dialog.close())
   dialog.addEventListener('close', () => {
     URL.revokeObjectURL(img.src)

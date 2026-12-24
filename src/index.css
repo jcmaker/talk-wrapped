@@ -13,6 +13,7 @@
   --color-fg: var(--fg);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
+  --color-ink: #16172b; /* 대화상자 뒤 배경. ::backdrop은 구형 브라우저에서 변수를 물려받지 못해 값으로 둔다 */
   --font-display: 'Gasoek One', 'Pretendard Variable', sans-serif;
   --font-sans: 'Pretendard Variable', -apple-system, 'Apple SD Gothic Neo', sans-serif;
   --ease-press: cubic-bezier(0.2, 0.9, 0.2, 1);
@@ -20,10 +21,10 @@
 
 @layer base {
   :root {
-    --bg: #2a35f0;
-    --fg: #ffffff;
-    --accent: #ffa9da;
-    --on-accent: #14122b;
+    --bg: #3141a4;
+    --fg: #f3ede1;
+    --accent: #efafc6;
+    --on-accent: #16172b;
   }
   html {
     background: var(--bg);

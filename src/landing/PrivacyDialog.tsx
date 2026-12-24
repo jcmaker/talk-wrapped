@@ -19,7 +19,7 @@ export function PrivacyDialog({ ref }: { ref: RefObject<HTMLDialogElement | null
       ref={ref}
       aria-labelledby="privacy-title"
       style={toneStyle('blue')}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overscroll-contain border-4 border-fg bg-bg p-5 text-fg backdrop:bg-[#14122B]/80 sm:p-8"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overscroll-contain border-4 border-fg bg-bg p-5 text-fg backdrop:bg-ink/80 sm:p-8"
     >
       {/* 닫기가 맨 위에 있어야 열 때 초점 때문에 아래로 밀려 내려가지 않는다 */}
       <div className="ledger-total flex items-center justify-between gap-3 pb-3">

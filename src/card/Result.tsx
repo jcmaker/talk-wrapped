@@ -232,7 +232,7 @@ function LinkDialog({ report, onAnonymousChange, onClose }: { report: Report; on
       ref={dialog}
       aria-labelledby="link-title"
       onClose={() => onClose(copied.current)}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(100%-2rem,30rem)] overflow-y-auto border-3 border-fg bg-bg p-6 text-fg backdrop:bg-black/70"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(100%-2rem,30rem)] overflow-y-auto border-3 border-fg bg-bg p-6 text-fg backdrop:bg-ink/80"
     >
       <h2 id="link-title" className="font-display text-3xl leading-tight">링크를 보내기 전에</h2>
       <dl className="mt-4 divide-y-2 divide-fg border-y-2 border-fg *:py-3 [&_dt]:font-bold">
