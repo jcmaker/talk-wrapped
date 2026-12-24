@@ -1,4 +1,4 @@
-import { FEW_MESSAGES, type ChatInfo } from '../core/types.ts'
+import { FEW_MESSAGES, THIS_YEAR, type ChatInfo } from '../core/types.ts'
 import { toneStyle } from '../ui/tones.ts'
 
 export interface YearPickerProps {
@@ -10,7 +10,7 @@ export interface YearPickerProps {
 const count = (n: number) => `${n.toLocaleString('ko-KR')}개`
 
 export function YearPicker({ info, onPick, onBack }: YearPickerProps) {
-  const main = info.years.some((y) => y.year === 2026) ? 2026 : info.years[0]?.year
+  const main = info.years.some((y) => y.year === THIS_YEAR) ? THIS_YEAR : info.years[0]?.year
 
   return (
     <main style={toneStyle('mint')} className="flex min-h-svh flex-col bg-bg px-5 py-6 text-fg lg:grid lg:grid-cols-[5fr_7fr] lg:gap-16 lg:p-12">

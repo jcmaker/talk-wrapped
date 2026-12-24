@@ -153,6 +153,11 @@ export interface Report {
   pairs: { a: number; b: number; count: number }[]
 }
 
+/** 이번 결산의 해 */
+export const THIS_YEAR = 2026
+/** "올해"는 이번 결산의 해에만 쓴다. 지난 해는 "2025년", 전체 기간은 "그동안" */
+export const yearWord = (year: number | null) => (year === null ? '그동안' : year === THIS_YEAR ? '올해' : `${year}년`)
+
 /** 메시지가 이보다 적은 해는 "전체 기간으로 볼까요?"를 권한다 */
 export const FEW_MESSAGES = 30
 

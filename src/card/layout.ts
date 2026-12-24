@@ -1,4 +1,4 @@
-import type { Report } from '../core/types.ts'
+import { yearWord, type Report } from '../core/types.ts'
 import { AWARDS } from '../core/awards.ts'
 
 /** canvas를 모르는 순수 계산: 무엇을(cardModel) 어디에(layout*) 얼마나 크게(fitText·wrapText) */
@@ -109,7 +109,7 @@ export function cardModel(r: Report): CardModel {
   const hour = r.hours.indexOf(Math.max(...r.hours))
   const weekday = r.weekdays.indexOf(Math.max(...r.weekdays))
 
-  const ours = r.year ? '올해의' : '우리의'
+  const ours = r.year ? `${yearWord(r.year)}의` : '우리의'
 
   const candidates: (Cell | false | undefined)[] = [
     top && totals.members > 1

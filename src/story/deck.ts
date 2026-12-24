@@ -1,5 +1,5 @@
 import { AWARDS, formatDuration } from '../core/awards.ts'
-import type { DateStr, Member, Report, Slide, ToneId, Visual } from '../core/types.ts'
+import { yearWord, type DateStr, type Member, type Report, type Slide, type ToneId, type Visual } from '../core/types.ts'
 
 type Row = Extract<Visual, { type: 'roles' }>['rows'][number]
 type Draft = Omit<Slide, 'tone'> & { tones: [ToneId, ToneId] }
@@ -59,7 +59,7 @@ export function buildDeck(report: Report): Slide[] {
   const { members, totals, records, words, year } = report
   const size = members.length === 1 ? 'solo' : totals.members === 2 ? 'duo' : 'group'
   const [first, second] = members as [Member, Member | undefined]
-  const span = year ? '올해' : '그동안'
+  const span = yearWord(year)
   const day = (d: DateStr) => `${year ? '' : `${utc(d).getUTCFullYear()}년 `}${utc(d).getUTCMonth() + 1}월 ${utc(d).getUTCDate()}일`
   const range = (r: { from: DateStr; to: DateStr }) => (r.from === r.to ? day(r.from) : `${day(r.from)} – ${day(r.to)}`)
 
@@ -71,7 +71,7 @@ export function buildDeck(report: Report): Slide[] {
       id: 'opening',
       tones: ['blue', 'pink'],
       kicker: year ? `${year}년 결산` : '전체 기간 결산',
-      title: `${whose}\n${year ? `${year}년을` : '그동안을'}\n정산합니다`,
+      title: `${whose}\n${year ? `${year}년을` : '지난 시간을'}\n정산합니다`,
       hero: { value: totals.messages, unit: '마디' },
       body: totals.days > 1 ? `말이 오간 날마다 평균 ${n(Math.max(1, Math.round(totals.messages / totals.days)))}마디씩 쌓였습니다.` : '하루 만에 쌓인 말입니다.',
       visual: {

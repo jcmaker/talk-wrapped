@@ -14,7 +14,9 @@ async function finishStory(page: Page): Promise<string[]> {
   await expect(story(page)).toBeVisible()
   const seen: string[] = []
   const done = page.getByRole('heading', { name: '결산 카드가 나왔어요' })
-  for (let i = 0; i < 25 && !(await done.isVisible()); i++) {
+  for (let i = 0; i < 25; i++) {
+    await expect(story(page).or(done)).toBeVisible()
+    if (await done.isVisible()) break
     seen.push((await story(page).locator('[aria-live]').textContent()) ?? '')
     await page.keyboard.press('ArrowRight')
   }
@@ -170,7 +172,10 @@ test('이름을 가린 링크에는 실명이 화면 어디에도 없다', async
   await other.goto(link)
   await expect(story(other)).toBeVisible()
   let text = ''
-  for (let i = 0; i < 25 && (await story(other).isVisible()); i++) {
+  const done = other.getByRole('heading', { name: '결산 카드가 나왔어요' })
+  for (let i = 0; i < 25; i++) {
+    await expect(story(other).or(done)).toBeVisible()
+    if (await done.isVisible()) break
     text += await other.locator('body').innerText()
     await other.keyboard.press('ArrowRight')
   }
@@ -213,12 +218,12 @@ test('탭·일시정지·동작 줄이기', async ({ page }) => {
   await page.getByRole('button', { name: '샘플로 체험하기' }).click()
   await expect(page.getByRole('button', { name: '재생' })).toBeVisible() // 자동 넘김이 꺼진 채 시작
   const live = story(page).locator('[aria-live]')
-  await expect(live).toContainText('중 1.')
+  await expect(live).toContainText('중 1장')
   const box = (await story(page).boundingBox())!
   await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.5)
-  await expect(live).toContainText('중 2.')
+  await expect(live).toContainText('중 2장')
   await page.mouse.click(box.x + box.width * 0.1, box.y + box.height * 0.5)
-  await expect(live).toContainText('중 1.')
+  await expect(live).toContainText('중 1장')
 })
 
 test('카카오톡 안에서는 다른 브라우저로 열기를 안내한다', async ({ browser, baseURL }) => {
@@ -241,11 +246,13 @@ test('자동 접근성 검사(axe): 랜딩·스토리 전 장·결과·오류', 
   await scan('랜딩')
   await page.getByRole('button', { name: '샘플로 체험하기' }).click()
   await expect(story(page)).toBeVisible()
-  for (let i = 1; await story(page).isVisible(); i++) {
+  const done = page.getByRole('heading', { name: '결산 카드가 나왔어요' })
+  for (let i = 1; i < 25; i++) {
+    await expect(story(page).or(done)).toBeVisible()
+    if (await done.isVisible()) break
     await page.waitForTimeout(100)
-    if (await story(page).isVisible()) await scan(`스토리 ${i}장`)
+    await scan(`스토리 ${i}장`)
     await page.keyboard.press('ArrowRight')
-    await page.waitForTimeout(100)
   }
   await cardSize(page, 1080, 1920)
   await scan('결과')

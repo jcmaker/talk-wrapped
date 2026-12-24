@@ -195,15 +195,39 @@ function Clock({ hours, weekdays }: Of<'clock'>) {
   )
 }
 
-function Words({ words }: Of<'words'>) {
+/** 순위별 글자 크기 상한(cqh). 빈도가 비슷한 방에서도 크기 대비가 남는다 */
+const WORD_CAPS = [27, 11, 9, 8, 6.5, 6.5, 5, 5, 4.5, 4.5]
+
+/** 줄을 채워 보며 화면에 다 들어가는 단어까지만 고른다. 폭은 가장 길쭉한 화면(높이의 절반)으로 잡는다 */
+function packWords(words: Of<'words'>['words']) {
   const max = words[0]?.count || 1
+  const sized = words.map((w, i) => ({ ...w, size: i ? Math.min(WORD_CAPS[i] ?? 4.5, Math.max(4.5, (w.count / max) ** 0.6 * 17)) : 27 }))
+  let height = 0
+  let line = 0
+  let left = 0
+  const fits = sized.findIndex((w) => {
+    const size = Math.min(w.size, 47 / em(w.text))
+    const width = size * em(w.text) + 3
+    if (width > left) {
+      height += line
+      line = 0
+      left = 50
+    }
+    left -= width
+    line = Math.max(line, size)
+    return height + line > 62
+  })
+  return fits < 0 ? sized : sized.slice(0, fits)
+}
+
+function Words({ words }: Of<'words'>) {
   return (
     <ol className="flex min-h-0 flex-1 flex-wrap content-between items-center justify-between gap-x-4 overflow-hidden">
-      {words.map((w, i) => (
+      {packWords(words).map((w, i) => (
         <li
           key={i}
           className={`max-w-full font-display leading-none ${i ? '' : 'w-full text-accent'}`}
-          style={{ fontSize: i ? `min(${95 / em(w.text)}cqw, max(1.5rem, ${(w.count / max) ** 0.6 * 17}cqh))` : fit(w.text, 27), ...move('press', i * 70, 350) }}
+          style={{ fontSize: i ? `min(${95 / em(w.text)}cqw, ${w.size}cqh)` : fit(w.text, 27), ...move('press', i * 70, 350) }}
         >
           {w.text}
           <span className="sr-only"> {n(w.count)}번</span>

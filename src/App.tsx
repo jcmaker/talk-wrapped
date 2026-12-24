@@ -1,5 +1,5 @@
 import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { ChatInfo, Report, Slide, WorkerRequest, WorkerResponse } from './core/types.ts'
+import { type ChatInfo, type Report, type Slide, THIS_YEAR, type WorkerRequest, type WorkerResponse } from './core/types.ts'
 import { ErrorScreen, type ErrorScreenProps } from './landing/ErrorScreen.tsx'
 import Landing from './landing/Landing.tsx'
 import { Loading, type LoadingProps } from './landing/Loading.tsx'
@@ -62,6 +62,7 @@ function Main() {
   const [view, setView] = useState<View>(initial.view)
   const [loaded, setLoaded] = useState(initial.loaded)
   const [anonymous, setAnonymous] = useState(false)
+  const [notice, setNotice] = useState('')
   const worker = useRef<Worker | null>(null)
 
   const getWorker = useCallback(() => {
@@ -136,7 +137,7 @@ function Main() {
     setView({ at: 'loading', phase: 'count', ratio: 0.5 })
     try {
       const [{ sampleChat }, { buildReport }] = await loadSample()
-      setLoaded({ report: buildReport(sampleChat(), 2026)!, source: 'sample' })
+      setLoaded({ report: buildReport(sampleChat(), THIS_YEAR)!, source: 'sample' })
       setView({ at: 'story' })
     } catch {
       setView({ at: 'error', code: 'crash' })
@@ -151,12 +152,20 @@ function Main() {
   if (!loaded || !report || view.at === 'landing') return <Landing onFiles={openFiles} onSample={() => void openSample()} />
   return (
     <Suspense fallback={<Loading phase="count" ratio={1} />}>
+      {view.at === 'story' && notice && (
+        <output className="fixed inset-x-4 bottom-20 z-10 mx-auto block max-w-sm bg-[#14122b] p-4 text-center font-bold text-white">{notice}</output>
+      )}
       {view.at === 'story' ? (
         <StoryView
           report={report}
           onDone={() => setView({ at: 'result' })}
           onExit={() => setView({ at: 'result' })}
-          onSaveSlide={(slide) => void loadSaveSlide().then((m) => m.saveSlide(slide))}
+          onSaveSlide={(slide) => {
+            setNotice('')
+            loadSaveSlide()
+              .then((m) => m.saveSlide(slide))
+              .catch(() => setNotice('이미지를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.'))
+          }}
         />
       ) : (
         <Result report={report} source={loaded.source} onAnonymousChange={setAnonymous} onReplay={() => setView({ at: 'story' })} onHome={goHome} />
