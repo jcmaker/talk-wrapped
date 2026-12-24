@@ -282,7 +282,9 @@ describe('실패를 숨기지 않는다', () => {
   })
   test('직접 고른 파일 중 하나라도 못 읽거나 형식이 섞이면 알린다', () => {
     expect(codeOf([fixture('ios.txt'), fixture('not-a-chat.txt')])).toBe('unknown-format')
-    expect(codeOf([fixture('ios.txt'), fixture('mac.csv')])).toBe('unknown-format')
+    expect(codeOf([fixture('ios.txt'), fixture('mac.csv')])).toBe('mixed-files')
+    const room = (title: string) => ({ name: 'a.txt', bytes: new TextEncoder().encode(`${title} 님과 카카오톡 대화\n저장한 날짜 : 2026-08-14 13:38:34\n\n--------------- 2026년 4월 16일 목요일 ---------------\n[가온] [오전 9:45] 안녕\n[나래] [오전 9:46] 안녕`) })
+    expect(codeOf([room('등산'), room('낚시')])).toBe('mixed-files')
   })
 })
 

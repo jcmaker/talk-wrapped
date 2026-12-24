@@ -28,7 +28,7 @@ export function parseFiles(files: RawFile[], onProgress?: OnProgress): ParsedCha
   if (!filled.length) throw new ParseError('no-messages')
   const main = biggest(filled)
   // 형식마다 초 단위와 이름 표기가 달라 겹친 메시지를 가려낼 수 없다. 두 배로 세느니 거절한다
-  if (filled.some((p) => p.format !== main.format)) throw new ParseError('unknown-format')
+  if (filled.some((p) => p.format !== main.format || (p.title && main.title && p.title !== main.title))) throw new ParseError('mixed-files')
 
   const index = new Map<string, number>()
   const messages = merge(filled).map(({ t, name, text }): Message => {

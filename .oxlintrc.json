@@ -10,6 +10,7 @@
     "no-console": "error",
     "no-await-in-loop": "off",
     "no-shadow": "off",
+    "unicorn/consistent-function-scoping": "off",
     "unicorn/require-post-message-target-origin": "off",
     "react/no-danger": "error",
     "no-eval": "error"

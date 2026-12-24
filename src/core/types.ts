@@ -51,6 +51,7 @@ export type ParseErrorCode =
   | 'unknown-format' // 내보내기 파일로 보이지 않음
   | 'no-messages' // 형식은 맞지만 사람이 보낸 메시지가 없음
   | 'bad-zip' // zip이 깨졌거나 안에 대화 파일이 없음
+  | 'mixed-files' // 서로 다른 방이나 다른 기기의 파일을 함께 골랐음
   | 'too-large' // 처리 한도 초과
 
 export class ParseError extends Error {
