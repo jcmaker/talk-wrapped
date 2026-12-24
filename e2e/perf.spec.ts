@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 declare global {
   interface Window { gaps: number[]; progress: Set<number> }

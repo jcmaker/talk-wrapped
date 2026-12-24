@@ -3,7 +3,7 @@
 import { defineRailway, preserve, project, service, volume } from 'railway/iac'
 
 export default defineRailway(() => {
-  const counts = volume('counts') // 이벤트 횟수 SQLite
+  const counts = volume('counts', { region: 'iad', sizeMB: 5000 }) // 이벤트 횟수 SQLite
   return project('talk-wrapped', {
     // 빌더는 루트 Dockerfile을 자동으로 쓴다(builder를 적으면 plan에 차이가 계속 남는다). source를 비워 두면 `railway up`이나 대시보드의 GitHub 연결을 건드리지 않는다
     resources: [

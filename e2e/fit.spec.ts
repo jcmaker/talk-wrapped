@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 // 작은 화면에서도 단어가 잘리지 않는지. 잘린 글자는 눈으로만 보이고 다른 테스트는 통과한다
 for (const [width, height] of [[360, 640], [390, 844], [412, 915], [1280, 720]] as const)

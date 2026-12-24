@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from './test.ts'
 
 const fixture = (name: string) => `tests/fixtures/${name}`
 const SECRET_NAMES = ['김민준', '박서연', '이도윤', '최하은']
@@ -78,10 +78,6 @@ async function catchEvents(page: Page): Promise<string[]> {
   })
   return got
 }
-const REMOTE = !!process.env.E2E_BASE_URL && !process.env.E2E_BASE_URL.includes('localhost')
-test.beforeEach(async ({ context }) => {
-  if (REMOTE) await context.route('**/e', (route) => route.fulfill({ status: 204 }))
-})
 
 test('파일을 올린 뒤 나가는 것은 정적 파일과 정해진 이벤트 이름뿐이고, 다른 출처는 막힌다', async ({ page }) => {
   const events: string[] = []
@@ -372,6 +368,7 @@ test('탭·일시정지·동작 줄이기', async ({ page }) => {
 
 test('카카오톡 안에서는 다른 브라우저로 열기를 안내한다', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36;KAKAOTALK 2610000' })
+  await context.route('**/e', (route) => route.fulfill({ status: 204 }))
   const page = await context.newPage()
   await page.goto('/')
   await expect(page.getByText('카카오톡 안에서는 파일 고르기가 안 될 수 있어요')).toBeVisible()
