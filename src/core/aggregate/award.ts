@@ -44,9 +44,12 @@ const LESS: [AwardId, (s: Stats) => number, number][] = [
   ['haiku', average, 10],
 ]
 
+/** 스토리에서도 "이 방의 1등"으로 부르는 칭호. 수다왕까지 포함한 진짜 1등(동점 포함)만 받는다 */
+const CROWNS = new Set<AwardId>(['laugher', 'crier', 'starter', 'closer', 'owl', 'early', 'regular', 'replier'])
+
 /**
  * members는 메시지 수 내림차순. 1등은 수다왕이고, 나머지에서 지표별 1등을 먼저,
- * 그다음 방 평균 대비 두드러진 순서로 겹치지 않게 나눠 준다. 칭호가 바닥나면 다시 돌려 쓴다.
+ * 그다음 방 평균 대비 두드러진 순서로 겹치지 않게 나눠 준다. 칭호가 바닥나면 다시 돌려 쓰되, 왕관(CROWNS)은 돌려 쓰지 않는다.
  */
 export function assignAwards(members: Stats[]): Award[] {
   const rest = members.slice(1)
@@ -55,10 +58,12 @@ export function assignAwards(members: Stats[]): Award[] {
     // 평균은 1등까지 포함한 방 전체, 기록이 없는 사람(0)도 포함한다. 길이·답장 시간만 기록이 있는 사람끼리
     const all = members.map(value).filter((v) => v > 0 || (id !== 'novelist' && id !== 'haiku' && id !== 'replier'))
     const mean = all.reduce((a, b) => a + b, 0) / all.length
+    const best = members.map(value).filter(ok).reduce((top, v) => Math.max(top, lift(v, mean)), 0)
     const mine = rest
       .map((s) => ({ user: s.user, id, value: value(s) }))
       .filter((c) => ok(c.value))
       .map((c) => ({ ...c, lead: false, lift: lift(c.value, mean) }))
+      .filter((c) => !CROWNS.has(id) || c.lift === best)
       .toSorted((a, b) => b.lift - a.lift) // 동점은 members 순서 그대로(안정 정렬)
     if (mine[0]) mine[0].lead = true
     candidates.push(...mine)

@@ -26,3 +26,20 @@ test('샘플 톡방도 링크로 왕복한다', () => {
   expect(reopen(r)).toEqual({ report: noQuote(r) })
   console.log('샘플 링크 길이', makeShareLink(r, 'https://talk-wrapped.up.railway.app').length)
 })
+
+test('"왕" 칭호는 스토리가 말하는 1등에게만 간다', () => {
+  // 실제 대화에서 칼답왕 슬라이드의 주인공과 칼답왕 칭호의 주인공이 달랐던 문제
+  const KEY = { laugher: 'laughs', crier: 'cries', starter: 'starts', closer: 'closes', owl: 'night', early: 'early', regular: 'days' } as const
+  // 말수 1등이 답장도 가장 빠르고 가장 많이 웃는 방. 나머지는 웃음왕·칼답왕이 될 수 없다
+  const t0 = Date.UTC(2026, 2, 2, 13)
+  const messages = Array.from({ length: 400 }, (_, i) => ({ t: t0 + i * 60_000 - (i % 2 ? 0 : 50_000), user: i % 2 ? 1 + ((i >> 1) % 3) : 0, kind: 'text' as const, text: i % 2 ? 'ㅋㅋ 네' : 'ㅋㅋㅋㅋㅋ 그래요', count: 1 }))
+  const crowded = { format: 'mac-csv' as const, title: null, users: ['가온', '나래', '다솜', '라온'], messages }
+  for (const chat of [crowded, sampleChat(), load('mac.csv'), load('windows.txt')]) {
+    const { members } = buildReport(chat, 2026)!
+    for (const m of members) {
+      if (m.award.id === 'replier') expect(m.replySec).toBe(Math.min(...members.map((x) => x.replySec ?? Infinity)))
+      const key = KEY[m.award.id as keyof typeof KEY]
+      if (key) expect(m[key], m.award.id).toBe(Math.max(...members.map((x) => x[key])))
+    }
+  }
+})

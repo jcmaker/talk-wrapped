@@ -125,18 +125,24 @@ function Calendar({ from, heat, peak }: Of<'calendar'>) {
     return { h, day: d.getUTCDate(), row: (d.getUTCFullYear() - first.getUTCFullYear()) * 12 + d.getUTCMonth() - first.getUTCMonth(), date: d.toISOString().slice(0, 10) as DateStr }
   })
   const rows = (days.at(-1)?.row ?? 0) + 1
+  // 석 달 이하면 한 달을 열흘씩 세 줄로 접어 점을 키운다
+  const few = rows <= 3
+  const height = few ? 84 : 21
+  const at = (d: { row: number; day: number }) => {
+    const line = few ? Math.min(2, Math.floor((d.day - 1) / 10)) : 0
+    return { cx: few ? 50 + (d.day - 1 - line * 10) * 27 : 36 + (d.day - 1) * 9.8, cy: d.row * height + (few ? 14 + line * 26 : 10.5) }
+  }
   const [, month, day] = peak.split('-').map(Number)
   return (
-    <svg role="img" aria-label={`하루를 점 하나로 찍은 달력. 가장 큰 점은 ${month}월 ${day}일`} viewBox={`0 0 340 ${rows * 21}`} className="min-h-0 w-full flex-1 overflow-visible">
+    <svg role="img" aria-label={`하루를 점 하나로 찍은 달력. 가장 큰 점은 ${month}월 ${day}일`} viewBox={`0 0 340 ${rows * height}`} className="min-h-0 w-full flex-1 overflow-visible">
       {Array.from({ length: rows }, (_, r) => (
-        <text key={r} x="0" y={r * 21 + 15} fontSize="13" fontWeight="700" fill="currentColor">{((first.getUTCMonth() + r) % 12) + 1}월</text>
+        <text key={r} x="0" y={r * height + (few ? 19 : 15)} fontSize="13" fontWeight="700" fill="currentColor">{((first.getUTCMonth() + r) % 12) + 1}월</text>
       ))}
       {days.map((d) => (
         <circle
           key={d.date}
-          cx={36 + (d.day - 1) * 9.8}
-          cy={d.row * 21 + 10.5}
-          r={d.date === peak ? 10 : [0.8, 1.8, 2.7, 3.6, 4.5][d.h]}
+          {...at(d)}
+          r={(d.date === peak ? (few ? 5.6 : 10) : [0.8, 1.8, 2.7, 3.6, 4.5][d.h]!) * (few ? 2.4 : 1)}
           className={d.date === peak ? 'fill-accent stroke-bg stroke-[2.5]' : 'fill-fg'}
           style={{ transformBox: 'fill-box', transformOrigin: 'center', ...move('ink', d.date === peak ? 900 : d.row * 45 + d.day * 6, d.date === peak ? 500 : 350) }}
         />
@@ -404,8 +410,8 @@ export function Page({ slide }: { slide: Slide }) {
     case 'opening':
       return (
         <>
-          <Title slide={slide} height={50} />
-          <div className="flex min-h-0 flex-1 items-start justify-end"><Stamp className="mr-4 origin-top-right scale-125" /></div>
+          <Title slide={slide} height={36} />
+          <div className="flex min-h-0 flex-1 items-center justify-end"><Stamp className="mr-4 w-[min(7.5rem,16cqh)]! text-[min(2.3rem,4.9cqh)]!" /></div>
           {v.type === 'roles' && <Facts rows={v.rows} />}
           <Total label="합계" slide={slide} height={13} />
           <Body slide={slide} />

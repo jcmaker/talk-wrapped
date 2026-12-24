@@ -225,11 +225,11 @@ function LinkDialog({ report, onAnonymousChange, onClose }: { report: Report; on
         {report.title && <div><dt>톡방 이름</dt><dd>{report.title}</dd></div>}
         <div><dt>참여자 이름</dt><dd>{names.slice(0, 12).join(', ')}{names.length > 12 && ` 외 ${names.length - 12}명`}</dd></div>
         <div><dt>숫자 통계</dt><dd>메시지 수, 날짜, 시간대, 웃음과 사진 수</dd></div>
-        <div><dt>자주 쓴 단어와 칭호</dt><dd>톡방 상위 단어, 사람별 단어와 칭호</dd></div>
+        <div><dt>자주 쓴 단어와 칭호</dt><dd>{[...new Set([...report.words, ...report.members.flatMap((m) => m.word ?? [])].map((w) => w.text))].slice(0, 20).join(', ') || '단어 없음'}, 사람별 칭호</dd></div>
         <div><dt>담기지 않는 것</dt><dd>대화 원문</dd></div>
       </dl>
       {onAnonymousChange && <div className="mt-3"><HideNames on={report.anonymous} onChange={onAnonymousChange} /></div>}
-      <p className="mt-3 leading-relaxed">링크를 가진 사람은 누구나 볼 수 있고, 한번 보낸 링크는 회수할 수 없어요.</p>
+      <p className="mt-3 leading-relaxed">단어에 사람 이름이 섞이지 않았는지 확인하세요. 링크를 가진 사람은 누구나 볼 수 있고, 한번 보낸 링크는 회수할 수 없어요.</p>
       <output className="mt-3 block font-bold">
         {!link ? '링크를 만들지 못했어요.' : manual ? '자동으로 복사하지 못했어요. 아래 링크를 직접 복사하세요.' : `링크 길이 ${link.length.toLocaleString('ko-KR')}자`}
       </output>

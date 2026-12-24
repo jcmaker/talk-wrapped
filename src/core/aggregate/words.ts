@@ -16,7 +16,7 @@ const STOP = list(`
 하는 하는거 하고 하면 하면서 하지 하지마 하자 하네 하네요 하나요 하는데 하기 하다 하다가 하려고 하려면 하던 하니 하니까 하면은 해서 해도 해야 해야지 해야돼 해야해 해요 해줘 해주세요 해줄게 해볼게 해봐 했다 했어 했어요 했는데 했네 했음 했던 했지 했습니다 합니다 합시다 할게 할게요 할까 할까요 할거야 할듯 할때 할수 한다 한다고 한다는 한번 한거 한데 한테 함께 하는중 하셨어요 하세요 하시는 하신 하겠습니다
 되는 되는데 되면 되지 되고 되게 되나 되나요 되네 된다 된다고 된거 되어 돼요 돼서 돼지 됐다 됐어 됐네 됐는데 됩니다 될까 될까요 될듯 될거
 가는 가는데 가자 가고 가면 가서 가야 가야지 가야돼 가요 가네 가나 가지 가볼까 간다 간다고 갈게 갈게요 갈까 갈까요 갈래 갈듯 갔다 갔다가 갔어 갔는데 갔네 갔다옴 갑니다 갑시다 오는 오는데 오고 오면 오면은 와서 와요 왔다 왔어 왔어요 왔네 왔는데 온다 온다고 올게 올까 올듯
-보는 보고 보면 보자 보니 보니까 봐도 봐야 봐봐 봐요 봤다 봤어 봤어요 봤는데 봤네 본다 볼까 볼게 볼래 보여 보여줘 보이네 보내 보내줘 보낼게 보냈어 먹고 먹는 먹자 먹을 먹을까 먹어 먹었어 먹었다 먹으면 먹으러 먹음 주는 주고 주면 줘요 줬어 줄게 줄까 주세요 받은 받고 받아 받았어 나온 나와 나왔어 나가 나오는 나올 들어 들어가 들어가서 들었어 사고 샀어 샀다 살까 자고 자야 잘자 잤어 타고 타는 쓰는 쓰고 써서 쓰면 만나 만나자 놀자 찾아 말고 말이 말은 말하는 싶다 싶어 싶은 싶은데 싶네 싶음 좋은 좋다 좋아 좋아요 좋네 좋네요 좋지 좋을 좋을듯 좋겠다 좋겠네 좋습니다 싫어 싫다 괜찮아 괜찮은 괜찮네 괜찮아요 괜찮은데 큰일 어려워 쉬운 힘들어 힘들다 재밌다 재밌어 재밌네 재밌겠다 이쁘다 예쁘다 예뻐 귀여워 귀엽다 대박 헐랭 와우 우와 오오 아아 아이고 에이 어머 그닥 이라 이라고 이라는 라고 라는 라서 이면 이랑 인가 인데 인듯 이네 이야 이지 이다 입니다 이에요 예요 에요 인거 였어 였다 에서 으로 까지 부터 보다 만큼 처럼 마다 밖에 조차
+보는 보고 보면 보자 보니 보니까 봐도 봐야 봐봐 봐요 봤다 봤어 봤어요 봤는데 봤네 본다 볼까 볼게 볼래 보여 보여줘 보이네 보내 보내줘 보낼게 보냈어 먹고 먹는 먹자 먹을 먹을까 먹어 먹었어 먹었다 먹으면 먹으러 먹음 주는 주고 주면 줘요 줬어 줄게 줄까 주세요 받은 받고 받아 받았어 나온 나와 나왔어 나가 나오는 나올 들어 들어가 들어가서 들었어 사고 샀어 샀다 살까 자고 자야 잘자 잤어 타고 타는 쓰는 쓰고 써서 쓰면 만나 만나자 놀자 찾아 말고 말이 말은 말하는 싶다 싶어 싶은 싶은데 싶네 싶음 좋은 좋다 좋아 좋아요 좋네 좋네요 좋지 좋을 좋을듯 좋겠다 좋겠네 좋습니다 싫어 싫다 괜찮아 괜찮은 괜찮네 괜찮아요 괜찮은데 큰일 어려워 쉬운 힘들어 힘들다 재밌다 재밌어 재밌네 재밌겠다 이쁘다 예쁘다 예뻐 귀여워 귀엽다 대박 헐랭 와우 우와 오오 아아 아이고 에이 어머 그닥 이라 이라고 이라는 라고 라는 라서 이면 이랑 인가 인데 인듯 이네 이야 이지 이다 입니다 이에요 예요 에요 인거 였어 였다 이미 요고 요고는 아니에여 아니에요 아니예요 실제 실제로 가능 가능한 미친 에서 으로 까지 부터 보다 만큼 처럼 마다 밖에 조차
 이모티콘 사진 동영상 삭제된 메시지 메시지입니다 샵검색 com www http https kr co net
 the to of and is in it on for you me my be this that are was not so do ok okay lol yes no
 `)
@@ -55,6 +55,31 @@ function nameParts(users: string[]): Set<string> {
   return parts
 }
 
+/** "님"이 붙어도 특정인의 이름이 아닌 말 */
+const TITLES = list('선생 손 고객 사장 부모 팀장 대표 과장 부장 차장 실장 이사 회장 교수 원장 교장 반장 조장 소장 관장 감독 작가 기사 의사 변호사 간호사 하느 하나 해 달 스 도련 주인 어머 아버 할머 할아버 어르신')
+const HONORED = new RegExp(`^([가-힣a-z0-9]+?)(님|씨)(들)?(${JOSA.join('|')}|께서|께|아|아아)?$`)
+/** 호칭으로 몇 번 불려야 이름으로 볼지 */
+const MIN_CALLS = 3
+
+/** "가람님"처럼 부른 말에서 앞부분. 호칭이 아니면 null */
+function honored(word: string): string | null {
+  const [, stem, suffix] = HONORED.exec(word) ?? []
+  if (!stem || TITLES.has(stem)) return null
+  // 날씨·글씨·아저씨와 헷갈리지 않게 "씨"는 두 글자 이상 이름에만
+  return suffix === '님' || (stem.length >= 2 && !['아저', '마음', '아가'].includes(stem)) ? stem : null
+}
+
+/** 대화명이 별명이어도 서로 부르는 호칭에서 실명이 드러난다. 그 이름도 단어에서 뺀다 */
+function calledNames(vocab: Map<string, number>, seen: number[]): string[] {
+  const calls = new Map<string, number>()
+  for (const [word, id] of vocab) {
+    const stem = honored(word)
+    if (stem && stem.length >= 2) calls.set(stem, (calls.get(stem) ?? 0) + seen[id]!)
+  }
+  // "커피님" 같은 장난 몇 번에 "커피"가 사라지지 않게, 홀로 쓰인 수의 1/5은 넘어야 한다
+  return [...calls].filter(([stem, n]) => n >= MIN_CALLS && n * 5 >= (seen[vocab.get(stem) ?? -1] ?? 0)).map(([stem]) => stem)
+}
+
 function callsName(word: string, names: Set<string>): boolean {
   for (let end = word.length; end >= 2; end--) if (names.has(word.slice(0, end)) && CALL.test(word.slice(end))) return true
   return false
@@ -62,7 +87,7 @@ function callsName(word: string, names: Set<string>): boolean {
 
 /** 셀 만한 단어의 원형. 버릴 말이면 null */
 function normalize(token: string, seen: Map<string, number>, ids: number[], names: Set<string>): string | null {
-  if (callsName(token, names) || STOP.has(token)) return null
+  if (honored(token) || callsName(token, names) || STOP.has(token)) return null
   let word = token
   for (const josa of JOSA) {
     const stem = token.slice(0, -josa.length)
@@ -123,7 +148,7 @@ export function analyzeWords(msgs: Message[], users: string[], tick: () => void)
     if (ids.length) texts.push({ user: m.user, ids })
   }
 
-  const names = nameParts(users)
+  const names = nameParts([...users, ...calledNames(vocab, seen)])
   const bases = [...vocab.keys()].map((w) => normalize(w, vocab, seen, names))
 
   const total = new Map<string, number>()

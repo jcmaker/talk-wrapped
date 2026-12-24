@@ -250,6 +250,14 @@ describe('단어', () => {
   test('활용한 동사 꼬리는 빠지고 감탄사는 남는다', () => {
     expect(words('늦었는데 남았어', '도착했네 날씨 미쳤다')).toEqual({ 날씨: 1, 미쳤다: 1 })
   })
+  test('대화명이 별명이어도 호칭으로 드러난 실명은 단어와 시그니처에 나오지 않는다', () => {
+    // 실제 대화에서 "○○님"이 올해의 단어 1위로 올라온 문제를 합성으로 재현
+    const texts = [...Array<string>(6).fill('하늬님 파전 드세요'), '하늬님이 최고', '하늬씨 왔다', '하늬야 파전', '하늬 어디갔지', '설님 파전', '선생님 날씨 좋네요', '아저씨 파전', '커피님 등장', '커피', '커피 주문']
+    const r = say(...texts)
+    const seen = [...r.words, ...r.members.map((m) => m.word)].map((w) => w?.text ?? '')
+    expect(seen.filter((w) => /하늬|설님|커피님/.test(w))).toEqual([])
+    expect(seen).toEqual(expect.arrayContaining(['파전', '선생님', '날씨', '아저씨', '커피']))
+  })
   test('띄어쓰기 있는 이름의 멘션도 통째로 빠진다', () => {
     const r = report([['2026-01-01 10:00', '산타는 곰'], ['2026-01-01 10:01', '나래', '@산타는 곰 파전']])
     expect(r.words.map((w) => w.text)).toEqual(['파전'])
