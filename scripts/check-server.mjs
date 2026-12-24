@@ -60,6 +60,8 @@ assert(h(await get(`/${worker}`), 'content-security-policy').includes("connect-s
 
 // 이벤트: 목록 밖의 값은 버린다. 여기서는 숫자가 늘지 않는 요청만 보낸다
 const send = async (body, headers = {}) => (await get('/e', undefined, { method: 'POST', body, headers })).status
+// 컨테이너가 막 떴으면 Caddy가 카운터보다 먼저 준비된다
+for (let i = 0; i < 20 && (await get('/stats')).status === 502; i++) await new Promise((r) => setTimeout(r, 500))
 assert.equal(await send('hello'), 400)
 assert.equal(await send('visit x'), 400)
 assert.equal(await send('visit'.padEnd(5000)), 413)
