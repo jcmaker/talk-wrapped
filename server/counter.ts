@@ -5,11 +5,11 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { EVENTS, FORMATS, MESSAGES, PEOPLE } from '../src/events.ts'
+import { css, js, kst, page, parseTestDays, pick, readRange, type Row, sum } from './stats.ts'
 
 /** 받을 수 있는 본문 전부 → 1씩 더할 항목. 형식과 구간은 조합하지 않고 따로 센다 */
 const ACCEPT = new Map<string, string[]>(EVENTS.filter((e) => e !== 'analyze_done').map((e) => [e, [e]]))
 for (const f of FORMATS) for (const p of PEOPLE) for (const m of MESSAGES) ACCEPT.set(`analyze_done ${f} ${p} ${m}`, ['analyze_done', ...[f, p, m].map((x) => `analyze_done:${x}`)])
-const COLUMNS = [...EVENTS, ...[...FORMATS, ...PEOPLE, ...MESSAGES].map((x) => `analyze_done:${x}`)]
 
 const MAX_BODY = 100
 // ponytail: IP를 다루지 않으려고 전체 합산으로만 제한한다. 한 사람이 한도를 채우면 그동안 다른 사람 것이 빠진다
@@ -20,7 +20,7 @@ const WRONG_DELAY = 1000
 const MAX_WAITING = 50
 
 const sha = (s: string) => createHash('sha256').update(s).digest()
-const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10) // 한국 날짜
+const today = () => kst(Date.now()).slice(0, 10)
 
 /** `Bearer 값` 또는 `Basic base64(아이디:값)`만 받는다 */
 function password(auth: string): string | null {
@@ -31,7 +31,10 @@ function password(auth: string): string | null {
   return pair.includes(':') ? pair.slice(pair.indexOf(':') + 1) : null
 }
 
-export function createCounter(file: string, token: string | undefined) {
+interface Options { testDays?: string; assets?: string }
+export function createCounter(file: string, token: string | undefined, options: Options = {}) {
+  const testDays = parseTestDays(options.testDays)
+  const assets = options.assets ?? '/srv/assets'
   const db = new DatabaseSync(file)
   db.exec('CREATE TABLE IF NOT EXISTS counts (day TEXT, event TEXT, n INTEGER NOT NULL, PRIMARY KEY (day, event)) WITHOUT ROWID')
   const add = db.prepare('INSERT INTO counts VALUES (?, ?, 1) ON CONFLICT (day, event) DO UPDATE SET n = n + 1')
@@ -58,7 +61,7 @@ export function createCounter(file: string, token: string | undefined) {
     return 204
   }
 
-  function stats(req: IncomingMessage, res: ServerResponse, format: string | null) {
+  function stats(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
     if (!token) return end(res, 404)
     const auth = req.headers.authorization
     const given = auth ? password(auth) : null
@@ -73,25 +76,23 @@ export function createCounter(file: string, token: string | undefined) {
       }, WRONG_DELAY)
       return
     }
-    const rows = all.all() as { day: string; event: string; n: number }[]
-    const total: Record<string, number> = {}
+    const format = q.get('format')
+    if (format === 'css') return end(res, 200, 'text/css', css(assets))
+    if (format === 'js') return end(res, 200, 'text/javascript', js)
+    const rows = all.all() as unknown as Row[]
+    if (format !== 'json' && format !== 'csv') return end(res, 200, 'text/html', page(rows, q, testDays, Date.now()))
+    // 조건을 붙이지 않은 주소는 저장된 것을 전부 준다. 테스트 날짜는 test=0일 때만 뺀다
+    const range = readRange(q, rows.at(-1)?.day ?? today(), today())
+    const chosen = pick(rows, range, q.get('test') === '0' ? testDays : new Set())
+    if (format === 'csv') return end(res, 200, 'text/csv', ['day,event,count', ...chosen.map((r) => `${r.day},${r.event},${r.n}`)].join('\n'))
     const days: Record<string, Record<string, number>> = {}
-    for (const { day, event, n } of rows) {
-      total[event] = (total[event] ?? 0) + n
-      ;(days[day] ??= {})[event] = n
-    }
-    if (format === 'json') return end(res, 200, 'application/json', JSON.stringify({ timezone: 'Asia/Seoul', total, days }, null, 2))
-    if (format === 'csv') return end(res, 200, 'text/csv', ['day,event,count', ...rows.map((r) => `${r.day},${r.event},${r.n}`)].join('\n'))
-    // 항목이 줄, 날짜가 칸. 저장된 값은 모두 고정 목록에서 왔으므로 이스케이프할 것이 없다
-    const cols = Object.keys(days)
-    const line = (tag: string, cells: (string | number)[]) => `<tr>${cells.map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`
-    const table = [line('th', ['event', '누적', ...cols]), ...COLUMNS.map((e) => line('td', [e, total[e] ?? 0, ...cols.map((d) => days[d]![e] ?? 0)]))]
-    end(res, 200, 'text/html', `<!doctype html><html lang="ko"><meta charset="utf-8"><title>통계</title><h1>일별 횟수(한국 시간)</h1><p><a href="?format=csv">CSV</a> <a href="?format=json">JSON</a></p><table border="1" cellpadding="6">${table.join('')}</table></html>`)
+    for (const { day, event, n } of chosen) (days[day] ??= {})[event] = n
+    end(res, 200, 'application/json', JSON.stringify({ timezone: 'Asia/Seoul', total: sum(chosen), days }, null, 2))
   }
 
   return function handle(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? '/', 'http://x')
-    if (url.pathname === '/stats' && req.method === 'GET') return stats(req, res, url.searchParams.get('format'))
+    if (url.pathname === '/stats' && req.method === 'GET') return stats(req, res, url.searchParams)
     if (url.pathname !== '/e') return end(res, 404)
     if (req.method !== 'POST') return end(res, 405)
     // 다른 사이트가 방문자를 시켜 숫자를 올리지 못하게 한다. 이 헤더가 없는 옛 브라우저는 받는다
@@ -124,7 +125,7 @@ function end(res: ServerResponse, status: number, type?: string, body?: string) 
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const server = createServer(createCounter(process.env.COUNTER_DB ?? '/data/counts.db', process.env.STATS_TOKEN))
+  const server = createServer(createCounter(process.env.COUNTER_DB ?? '/data/counts.db', process.env.STATS_TOKEN, { testDays: process.env.STATS_TEST_DAYS }))
   server.requestTimeout = 5000
   server.headersTimeout = 5000
   server.listen(9100, '127.0.0.1')
