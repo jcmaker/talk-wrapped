@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Slide } from '../core/types.ts'
 import { Button } from '../ui/Button.tsx'
 import { toneStyle } from '../ui/tones.ts'
@@ -43,8 +43,9 @@ export default function Story({ deck, onDone, onExit, onSaveSlide }: StoryProps)
 
   function go(to: number) {
     if (to >= deck.length) onDone()
-    else if (to < 0) timer.current!.currentTime = 0
-    else setIndex(to)
+    else if (to < 0) {
+      if (timer.current) timer.current.currentTime = 0
+    } else setIndex(to)
   }
 
   // 진행 바 애니메이션이 곧 타이머다. 바가 다 차는 순간 다음 장으로 넘어간다
@@ -76,7 +77,8 @@ export default function Story({ deck, onDone, onExit, onSaveSlide }: StoryProps)
     else return
     e.preventDefault()
   })
-  useEffect(() => {
+  // 화면이 보이면 곧바로 입력을 받는다. useEffect면 느린 기기에서 첫 입력이 사라진다
+  useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => onKey(e)
     const visibility = () => setHidden(document.hidden)
     addEventListener('keydown', key)

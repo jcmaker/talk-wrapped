@@ -237,6 +237,20 @@ test('카카오톡 안에서는 다른 브라우저로 열기를 안내한다', 
   await context.close()
 })
 
+test('스토리가 뜨는 순간의 입력도 버리지 않는다', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.evaluate(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector('.story')) return
+      observer.disconnect()
+      for (const key of ['ArrowLeft', 'ArrowRight']) dispatchEvent(new KeyboardEvent('keydown', { key }))
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  await page.getByRole('button', { name: '샘플로 체험하기' }).click()
+  await expect(page.getByText(/중 2장/)).toBeAttached()
+})
+
 test('동작 줄이기에서는 장을 넘겨도 앞 장의 색이 남지 않는다', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
