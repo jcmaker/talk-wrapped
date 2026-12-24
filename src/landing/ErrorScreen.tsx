@@ -34,6 +34,11 @@ const COPY: Record<ErrorScreenProps['code'], { title: string; why: string; next:
     why: 'zip이 손상됐거나 안에 대화 파일이 없습니다.',
     next: '압축을 직접 풀어 .txt나 .csv 파일을 골라 주세요. 여러 개면 모두 고르면 됩니다.',
   },
+  'mixed-files': {
+    title: '장부가 섞였어요',
+    why: '서로 다른 톡방이나 다른 기기에서 내보낸 파일이 함께 들어 있습니다. 섞어서 세면 숫자가 틀어져서 멈췄어요.',
+    next: '한 톡방을 한 기기에서 내보낸 파일만 골라 주세요. 나뉜 파일은 모두 골라도 됩니다.',
+  },
   'too-large': {
     title: '장부가 너무 두꺼워요',
     why: '한 번에 처리할 수 있는 크기를 넘었습니다.',
