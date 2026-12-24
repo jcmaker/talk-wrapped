@@ -54,7 +54,7 @@ E2E_BASE_URL=https://주소 npm run e2e   # 이미 떠 있는 서버 검사
 
 ```sh
 railway link              # 처음이면 railway init --name talk-wrapped 후 railway add --service web
-railway config plan       # .railway/railway.ts: Dockerfile 빌더, /healthz 헬스체크
+railway config plan       # .railway/railway.ts: 서비스 web, /healthz 헬스체크
 railway config apply
 railway domain            # 기본 도메인 발급 (OG 이미지 절대 주소에 쓰이므로 배포보다 먼저)
 railway up

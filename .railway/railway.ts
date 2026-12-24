@@ -4,7 +4,7 @@ import { defineRailway, project, service } from 'railway/iac'
 
 export default defineRailway(() =>
   project('talk-wrapped', {
-    // source를 비워 두면 `railway up`이나 대시보드의 GitHub 연결을 건드리지 않는다
-    resources: [service('web', { build: { builder: 'DOCKERFILE' }, healthcheck: '/healthz', healthcheckTimeout: 60 })],
+    // 빌더는 루트 Dockerfile을 자동으로 쓴다(builder를 적으면 plan에 차이가 계속 남는다). source를 비워 두면 `railway up`이나 대시보드의 GitHub 연결을 건드리지 않는다
+    resources: [service('web', { healthcheck: '/healthz', healthcheckTimeout: 60 })],
   }),
 )
