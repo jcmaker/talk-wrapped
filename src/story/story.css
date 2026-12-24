@@ -1,0 +1,17 @@
+/* 장마다 동작은 하나. 끝 상태가 기본 스타일이라 애니메이션이 없어도 화면은 완성돼 있다 */
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+@keyframes ink { from { transform: scale(0); } 70% { transform: scale(1.35); } }
+@keyframes sweep { from { transform: rotate(-270deg); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-60cqh); } }
+@keyframes press { from { opacity: 0; transform: scale(1.5); } }
+@keyframes from-left { from { transform: translateX(-110%); } }
+@keyframes from-right { from { transform: translateX(110%); } }
+
+/* 누르고 있을 때 선택·복사·이미지 메뉴가 뜨지 않게 한다. 가로 제스처만 가져오고 확대는 막지 않는다 */
+.story {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
