@@ -11,6 +11,9 @@ const securityHeaders = Object.fromEntries(
     .filter(([name]) => name !== 'Strict-Transport-Security'),
 )
 
+// OG 이미지는 절대 주소가 필요하다. Railway 빌드에서는 발급된 도메인이 들어온다 (Dockerfile 참고).
+process.env.VITE_SITE_URL ??= ''
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   worker: { format: 'es' },

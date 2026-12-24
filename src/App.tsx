@@ -1,14 +1,174 @@
-import Result from './card/Result.tsx'
-import { saveSlide } from './card/saveSlide.ts'
-import { ErrorScreen } from './landing/ErrorScreen.tsx'
+import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ChatInfo, Report, Slide, WorkerRequest, WorkerResponse } from './core/types.ts'
+import { ErrorScreen, type ErrorScreenProps } from './landing/ErrorScreen.tsx'
 import Landing from './landing/Landing.tsx'
-import { Loading } from './landing/Loading.tsx'
+import { Loading, type LoadingProps } from './landing/Loading.tsx'
 import { YearPicker } from './landing/YearPicker.tsx'
-import Story from './story/Story.tsx'
+import { anonymize } from './share/anonymize.ts'
+import { readShareLink } from './share/link.ts'
 
-// 조립 단계에서 채운다. 지금은 계약이 맞물리는지만 확인한다.
-export const parts = { Result, saveSlide, ErrorScreen, Landing, Loading, YearPicker, Story }
+const loadStory = () => Promise.all([import('./story/Story.tsx'), import('./story/deck.ts')])
+const loadResult = () => import('./card/Result.tsx')
+const loadSaveSlide = () => import('./card/saveSlide.ts')
+const loadSample = () => Promise.all([import('./core/sample.ts'), import('./core/aggregate/index.ts')])
+const Result = lazy(loadResult)
+const StoryView = lazy(async () => {
+  const [{ default: Story }, { buildDeck }] = await loadStory()
+  return {
+    default: function StoryView({ report, ...rest }: { report: Report; onDone: () => void; onExit: () => void; onSaveSlide: (s: Slide) => void }) {
+      const deck = useMemo(() => buildDeck(report), [report])
+      return <Story deck={deck} {...rest} />
+    },
+  }
+})
+
+type View =
+  | { at: 'landing' | 'story' | 'result' }
+  | ({ at: 'loading' } & LoadingProps)
+  | { at: 'years'; info: ChatInfo }
+  | { at: 'error'; code: ErrorScreenProps['code'] }
+
+type Source = 'file' | 'sample' | 'link'
+interface Loaded {
+  report: Report
+  source: Source
+}
+
+function fromHash(): { view: View; loaded: Loaded | null } {
+  const shared = readShareLink(location.hash)
+  if (!shared) return { view: { at: 'landing' }, loaded: null }
+  if ('error' in shared) return { view: { at: 'error', code: shared.error }, loaded: null }
+  return { view: { at: 'story' }, loaded: { report: shared.report, source: 'link' } }
+}
+
+const restart = () => location.assign('/')
+const leaveLanding = () => {
+  if (history.state !== 'in') history.pushState('in', '', '/')
+}
+
+/** 어떤 예외든 흰 화면 대신 안내로 끝낸다 */
+class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  override render() {
+    return this.state.failed ? <ErrorScreen code="crash" onFiles={restart} onHome={restart} /> : this.props.children
+  }
+}
+
+function Main() {
+  const [initial] = useState(fromHash)
+  const [view, setView] = useState<View>(initial.view)
+  const [loaded, setLoaded] = useState(initial.loaded)
+  const [anonymous, setAnonymous] = useState(false)
+  const worker = useRef<Worker | null>(null)
+
+  const getWorker = useCallback(() => {
+    if (worker.current) return worker.current
+    const w = new Worker(new URL('./core/worker.ts', import.meta.url), { type: 'module' })
+    const ask = (msg: WorkerRequest) => w.postMessage(msg)
+    w.addEventListener('message', ({ data }: MessageEvent<WorkerResponse>) => {
+      if (data.type === 'progress') setView({ at: 'loading', phase: data.phase, ratio: data.ratio })
+      else if (data.type === 'error') setView({ at: 'error', code: data.code })
+      else if (data.type === 'report') {
+        setLoaded({ report: data.report, source: 'file' })
+        setView({ at: 'story' })
+      } else if (data.info.years.length === 1) ask({ type: 'report', year: data.info.years[0]!.year })
+      else setView({ at: 'years', info: data.info })
+    })
+    w.addEventListener('error', () => setView({ at: 'error', code: 'crash' }))
+    worker.current = w
+    return w
+  }, [])
+
+  /** 원문을 쥔 Worker까지 버리고 처음 화면으로 */
+  const reset = useCallback(() => {
+    worker.current?.terminate()
+    worker.current = null
+    setLoaded(null)
+    setAnonymous(false)
+    setView({ at: 'landing' })
+  }, [])
+
+  useEffect(() => {
+    // 결과 화면에서 "뒤로"를 누르면 사이트를 떠나지 않고 처음 화면으로 온다
+    const sync = () => {
+      const next = fromHash()
+      reset()
+      setLoaded(next.loaded)
+      setView(next.view)
+    }
+    addEventListener('popstate', sync)
+    // 첫 화면이 뜬 뒤 나머지 코드를 받아 둔다. 이후에는 네트워크가 끊겨도 분석이 된다
+    const warm = setTimeout(() => {
+      getWorker()
+      void Promise.allSettled([loadStory(), loadResult(), loadSaveSlide(), loadSample()])
+    }, 1500)
+    return () => {
+      removeEventListener('popstate', sync)
+      clearTimeout(warm)
+    }
+  }, [getWorker, reset])
+
+  // 화면이 바뀔 때마다 맨 위로
+  useEffect(() => {
+    scrollTo(0, 0)
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- 값이 아니라 전환 자체가 방아쇠다
+  }, [view.at])
+
+  const goHome = () => {
+    if (history.state === 'in') history.back()
+    else {
+      history.replaceState(null, '', '/')
+      reset()
+    }
+  }
+  const openFiles = (files: File[]) => {
+    if (files.length === 0) return
+    leaveLanding()
+    setLoaded(null)
+    setView({ at: 'loading', phase: 'read', ratio: 0 })
+    getWorker().postMessage({ type: 'load', files } satisfies WorkerRequest)
+  }
+  const openSample = async () => {
+    leaveLanding()
+    setView({ at: 'loading', phase: 'count', ratio: 0.5 })
+    try {
+      const [{ sampleChat }, { buildReport }] = await loadSample()
+      setLoaded({ report: buildReport(sampleChat(), 2026)!, source: 'sample' })
+      setView({ at: 'story' })
+    } catch {
+      setView({ at: 'error', code: 'crash' })
+    }
+  }
+
+  const report = useMemo(() => loaded && (anonymous ? anonymize(loaded.report) : loaded.report), [loaded, anonymous])
+
+  if (view.at === 'loading') return <Loading phase={view.phase} ratio={view.ratio} />
+  if (view.at === 'error') return <ErrorScreen code={view.code} onFiles={openFiles} onHome={goHome} />
+  if (view.at === 'years') return <YearPicker info={view.info} onPick={(year) => getWorker().postMessage({ type: 'report', year } satisfies WorkerRequest)} onBack={goHome} />
+  if (!loaded || !report || view.at === 'landing') return <Landing onFiles={openFiles} onSample={() => void openSample()} />
+  return (
+    <Suspense fallback={<Loading phase="count" ratio={1} />}>
+      {view.at === 'story' ? (
+        <StoryView
+          report={report}
+          onDone={() => setView({ at: 'result' })}
+          onExit={() => setView({ at: 'result' })}
+          onSaveSlide={(slide) => void loadSaveSlide().then((m) => m.saveSlide(slide))}
+        />
+      ) : (
+        <Result report={report} source={loaded.source} onAnonymousChange={setAnonymous} onReplay={() => setView({ at: 'story' })} onHome={goHome} />
+      )}
+    </Suspense>
+  )
+}
 
 export function App() {
-  return <Landing onFiles={() => {}} onSample={() => {}} />
+  return (
+    <Boundary>
+      <Main />
+    </Boundary>
+  )
 }
