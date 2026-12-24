@@ -34,6 +34,8 @@ async function walk(page: Page): Promise<string> {
   await page.waitForTimeout(300)
   return (await page.locator('html').getAttribute('data-copied'))!
 }
+/** 대화 글자를 그리는 통짜 글꼴 두 개 */
+const FULL = /(?:PretendardVariable|gasoek-one-korean-400-normal)-[\w-]+\.woff2$/
 const paths = (page: Page) => {
   const got: string[] = []
   page.on('request', (r) => {
@@ -47,6 +49,8 @@ const warmed = async (page: Page) => {
   await expect
     .poll(() => page.evaluate(() => [...document.fonts].filter((f) => f.family.includes('Full') && f.status === 'loaded').length), { timeout: 15_000 })
     .toBe(2)
+  // 나머지 코드는 글꼴보다 늦게 받기 시작한다. 받은 파일 목록에는 다 받은 것만 오른다
+  await page.waitForFunction(() => ['Story', 'deck', 'Result', 'saveSlide', 'sample', 'aggregate', 'worker'].every((name) => performance.getEntriesByType('resource').some((e) => e.name.includes(`/assets/${name}-`))))
   await page.waitForLoadState('networkidle')
 }
 
@@ -60,6 +64,7 @@ test('글자가 전혀 다른 두 대화를 올려도 요청은 똑같다', asyn
   const links: string[] = []
   const warm: string[][] = []
   const cold: string[][] = []
+  const late: string[] = []
   for (const chat of [A, B]) {
     const context = await fresh()
     const page = await context.newPage()
@@ -74,18 +79,21 @@ test('글자가 전혀 다른 두 대화를 올려도 요청은 똑같다', asyn
     // 다 받기 전에 올려도 부르는 글꼴은 같다
     const early = await fresh()
     const first = await early.newPage()
+    const rest = paths(first)
     await first.goto('/')
     await first.evaluate(() => document.fonts.ready)
-    const rest = paths(first)
+    const before = rest.length
     await upload(first, chat)
     await walk(first)
     cold.push(rest.filter((p) => p.includes('.woff2')).toSorted())
+    late.push(...rest.slice(before).filter((p) => p.includes('.woff2') && !FULL.test(p)))
     await early.close()
   }
   expect(warm[0]).toEqual(['POST /e', 'POST /e', 'POST /e'])
   expect(warm[1]).toEqual(warm[0])
   expect(cold[1]).toEqual(cold[0])
-  expect(cold[0]!.length).toBeLessThanOrEqual(2)
+  expect(cold[0]!.filter((p) => FULL.test(p))).toHaveLength(2)
+  expect(late).toEqual([]) // 올린 뒤에는 통짜 글꼴 말고는 부르지 않는다
 
   // 공유 링크도 대화에서 나온 글자다
   const opened: string[][] = []
@@ -267,12 +275,11 @@ test('카카오톡 안: 저장 안내창은 뒤로 가면 닫히고, 늦게 만�
 })
 
 test('글꼴을 받다 실패하면 다음에 다시 받는다', async ({ page, context }) => {
-  const full = /(?:PretendardVariable|gasoek-one-korean-400-normal)-[\w-]+\.woff2$/
   let blocked = 0
-  await context.route(full, (route) => (blocked++, route.abort()))
+  await context.route(FULL, (route) => (blocked++, route.abort()))
   await page.goto('/')
   await expect.poll(() => blocked, { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
-  await context.unroute(full)
+  await context.unroute(FULL)
   await upload(page, A)
   await expect(story(page)).toBeVisible()
   await warmed(page)

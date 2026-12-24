@@ -15,7 +15,7 @@ export default defineRailway(() => {
         volumeMounts: { '/data': counts },
         env: {
           VITE_SITE_URL: 'https://talkwrapped.com', // 빌드 때 박힌다. 바꾸면 다시 배포한다
-          STATS_TEST_DAYS: '2026-12-25', // 통계 화면의 합계에서 빼는 날짜. 쉼표로 여러 개. 저장된 숫자는 그대로다
+          STATS_TEST_DAYS: '2026-12-25', // 통계 화면에 "테스트 포함"으로 표시할 날짜. 쉼표로 여러 개
           STATS_TOKEN: preserve(), // /stats 비밀번호. 값은 Railway 변수에만 둔다
         },
       }),

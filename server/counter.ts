@@ -5,7 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { EVENTS, FORMATS, MESSAGES, PEOPLE } from '../src/events.ts'
-import { css, js, kst, page, parseTestDays, pick, readRange, type Row, sum } from './stats.ts'
+import { css, kst, page, parseTestDays, type Row, sum } from './stats.ts'
 
 /** 받을 수 있는 본문 전부 → 1씩 더할 항목. 형식과 구간은 조합하지 않고 따로 센다 */
 const ACCEPT = new Map<string, string[]>(EVENTS.filter((e) => e !== 'analyze_done').map((e) => [e, [e]]))
@@ -31,10 +31,8 @@ function password(auth: string): string | null {
   return pair.includes(':') ? pair.slice(pair.indexOf(':') + 1) : null
 }
 
-interface Options { testDays?: string; assets?: string }
-export function createCounter(file: string, token: string | undefined, options: Options = {}) {
-  const testDays = parseTestDays(options.testDays)
-  const assets = options.assets ?? '/srv/assets'
+export function createCounter(file: string, token: string | undefined, tests?: string) {
+  const testDays = parseTestDays(tests)
   const db = new DatabaseSync(file)
   db.exec('CREATE TABLE IF NOT EXISTS counts (day TEXT, event TEXT, n INTEGER NOT NULL, PRIMARY KEY (day, event)) WITHOUT ROWID')
   const add = db.prepare('INSERT INTO counts VALUES (?, ?, 1) ON CONFLICT (day, event) DO UPDATE SET n = n + 1')
@@ -77,17 +75,15 @@ export function createCounter(file: string, token: string | undefined, options: 
       return
     }
     const format = q.get('format')
-    if (format === 'css') return end(res, 200, 'text/css', css(assets))
-    if (format === 'js') return end(res, 200, 'text/javascript', js)
-    const rows = all.all() as unknown as Row[]
-    if (format !== 'json' && format !== 'csv') return end(res, 200, 'text/html', page(rows, q, testDays, Date.now()))
-    // 조건을 붙이지 않은 주소는 저장된 것을 전부 준다. 테스트 날짜는 test=0일 때만 뺀다
-    const range = readRange(q, rows.at(-1)?.day ?? today(), today())
-    const chosen = pick(rows, range, q.get('test') === '0' ? testDays : new Set())
-    if (format === 'csv') return end(res, 200, 'text/csv', ['day,event,count', ...chosen.map((r) => `${r.day},${r.event},${r.n}`)].join('\n'))
+    if (format === 'css') return end(res, 200, 'text/css', css)
+    // 기본은 저장된 것 전부다. 테스트 날짜는 test=0일 때만 빼며 화면·CSV·JSON이 같다
+    const without = q.get('test') === '0'
+    const rows = (all.all() as unknown as Row[]).filter((r) => !without || !testDays.has(r.day))
+    if (format === 'csv') return end(res, 200, 'text/csv', ['day,event,count', ...rows.map((r) => `${r.day},${r.event},${r.n}`)].join('\n'))
+    if (format !== 'json') return end(res, 200, 'text/html', page(rows, testDays, without, Date.now()))
     const days: Record<string, Record<string, number>> = {}
-    for (const { day, event, n } of chosen) (days[day] ??= {})[event] = n
-    end(res, 200, 'application/json', JSON.stringify({ timezone: 'Asia/Seoul', total: sum(chosen), days }, null, 2))
+    for (const { day, event, n } of rows) (days[day] ??= {})[event] = n
+    end(res, 200, 'application/json', JSON.stringify({ timezone: 'Asia/Seoul', total: sum(rows), days }, null, 2))
   }
 
   return function handle(req: IncomingMessage, res: ServerResponse) {
@@ -119,13 +115,14 @@ export function createCounter(file: string, token: string | undefined, options: 
 
 function end(res: ServerResponse, status: number, type?: string, body?: string) {
   res.statusCode = status
-  res.setHeader('Cache-Control', 'no-store')
+  // no-transform: 앞단 프록시(Cloudflare)가 통계 화면에 분석 스크립트를 끼워 넣지 못하게 한다
+  res.setHeader('Cache-Control', 'no-store, no-transform')
   if (type) res.setHeader('Content-Type', `${type}; charset=utf-8`)
   res.end(body)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const server = createServer(createCounter(process.env.COUNTER_DB ?? '/data/counts.db', process.env.STATS_TOKEN, { testDays: process.env.STATS_TEST_DAYS }))
+  const server = createServer(createCounter(process.env.COUNTER_DB ?? '/data/counts.db', process.env.STATS_TOKEN, process.env.STATS_TEST_DAYS))
   server.requestTimeout = 5000
   server.headersTimeout = 5000
   server.listen(9100, '127.0.0.1')
