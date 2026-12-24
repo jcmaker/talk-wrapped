@@ -7,7 +7,9 @@ assert(base, '사용법: node scripts/check-server.mjs <주소>')
 async function get(path, encoding = 'br, gzip') {
   for (let i = 0; ; i++) {
     try {
-      return await fetch(base + path, { headers: { 'accept-encoding': encoding }, redirect: 'manual' })
+      const r = await fetch(base + path, { headers: { 'accept-encoding': encoding }, redirect: 'manual', signal: AbortSignal.timeout(10_000) })
+      // 본문을 읽지 않으면 연결이 남아 프로세스가 끝나지 않는다
+      return { status: r.status, headers: r.headers, body: await r.text() }
     } catch (e) {
       if (i > 20) throw e
       await new Promise((r) => setTimeout(r, 500))
@@ -20,7 +22,7 @@ const health = await get('/healthz')
 assert.equal(health.status, 200)
 
 const home = await get('/')
-const html = await home.text()
+const html = home.body
 assert.equal(home.status, 200)
 assert.equal(h(home, 'cache-control'), 'no-cache')
 const csp = h(home, 'content-security-policy')
@@ -31,7 +33,7 @@ assert.equal(h(home, 'referrer-policy'), 'no-referrer')
 
 const deep = await get('/does/not/exist')
 assert.equal(deep.status, 200)
-assert.equal(await deep.text(), html, 'SPA fallback이 index.html이 아님')
+assert.equal(deep.body, html, 'SPA fallback이 index.html이 아님')
 
 const js = html.match(/\/assets\/[^"]+\.js/)[0]
 for (const enc of ['br', 'gzip']) {
