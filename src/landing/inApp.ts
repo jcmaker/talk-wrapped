@@ -1,0 +1,26 @@
+export type InApp = 'kakaotalk' | 'instagram' | 'facebook' | 'line' | 'naver'
+export type Device = 'android' | 'iphone' | 'windows' | 'mac'
+
+const IN_APP: [InApp, RegExp][] = [
+  ['kakaotalk', /KAKAOTALK/i],
+  ['instagram', /Instagram/],
+  ['facebook', /FBAN|FBAV/],
+  ['line', /\bLine\//],
+  ['naver', /NAVER\(inapp/],
+]
+
+/** 메신저·SNS 앱 안에서 열린 브라우저인지. 아니면 null */
+export function detectInApp(ua: string): InApp | null {
+  return IN_APP.find(([, re]) => re.test(ua))?.[0] ?? null
+}
+
+/** 카카오톡 인앱 브라우저에서 기본 브라우저로 여는 주소 */
+export const kakaoExternalUrl = (href: string) => `kakaotalk://web/openExternal?url=${encodeURIComponent(href)}`
+
+/** 내보내기 안내의 기본 탭. iPad는 Mac인 척하므로 터치 지원 여부로 가른다 */
+export function guessDevice(ua: string, maxTouchPoints: number): Device {
+  if (/Android/i.test(ua)) return 'android'
+  if (/iPhone|iPad|iPod/.test(ua)) return 'iphone'
+  if (/Macintosh/.test(ua)) return maxTouchPoints > 1 ? 'iphone' : 'mac'
+  return 'windows'
+}
