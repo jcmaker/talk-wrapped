@@ -136,5 +136,5 @@ test('통계 화면·CSV·JSON은 기본으로 전부 보여 주고, test=0이�
 
   expect((await stats('?format=css')).headers.get('content-type')).toContain('text/css')
   const closed = await fetch(`${base}/stats?format=css`)
-  expect([closed.status, closed.headers.get('cache-control')]).toEqual([401, 'no-store'])
+  expect([closed.status, closed.headers.get('cache-control')]).toEqual([401, 'no-store, no-transform'])
 })

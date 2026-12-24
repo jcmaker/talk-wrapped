@@ -72,7 +72,7 @@ assert.equal(await send('visit'.padEnd(5000)), 413)
 assert.equal(await send('visit', { 'sec-fetch-site': 'cross-site' }), 403)
 const stats = await get('/stats')
 assert([401, 404].includes(stats.status), '통계가 보호되지 않음')
-assert.equal(h(stats, 'cache-control'), 'no-store')
+assert.equal(h(stats, 'cache-control'), 'no-store, no-transform')
 
 // www는 같은 경로의 기준 주소로 보낸다. 배포된 주소면 실제 www로, 로컬이면 Host만 바꿔 확인한다
 const root = 'https://talkwrapped.com'

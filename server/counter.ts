@@ -115,7 +115,8 @@ export function createCounter(file: string, token: string | undefined, tests?: s
 
 function end(res: ServerResponse, status: number, type?: string, body?: string) {
   res.statusCode = status
-  res.setHeader('Cache-Control', 'no-store')
+  // no-transform: 앞단 프록시(Cloudflare)가 통계 화면에 분석 스크립트를 끼워 넣지 못하게 한다
+  res.setHeader('Cache-Control', 'no-store, no-transform')
   if (type) res.setHeader('Content-Type', `${type}; charset=utf-8`)
   res.end(body)
 }
