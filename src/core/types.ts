@@ -32,6 +32,15 @@ export interface Message {
   count: number
 }
 
+/** 파일만으로 확정할 수 없어 짐작했거나 빼고 센 것. 조용히 넘기지 않고 결산 전에 알린다 */
+export type NoteId =
+  | 'skipped' // 손상되어 읽지 못한 줄
+  | 'names' // 이름과 본문의 경계를 짐작한 메시지
+  | 'dates' // 본문인지 구조인지 모를 날짜·메시지 꼴의 줄
+  | 'repeats' // 분할 파일이 맞닿은 자리에서 중복인지 알 수 없어 모두 센 메시지
+/** 0인 항목은 넣지 않는다 */
+export type Notes = Partial<Record<NoteId, number>>
+
 export interface ParsedChat {
   format: ExportFormat
   /** 톡방 이름. 파일에 없으면 null */
@@ -39,6 +48,7 @@ export interface ParsedChat {
   users: string[]
   /** 시간순. 시스템 메시지(입장·퇴장·초대)는 들어 있지 않다 */
   messages: Message[]
+  notes?: Notes
 }
 
 export interface RawFile {
@@ -51,7 +61,11 @@ export type ParseErrorCode =
   | 'unknown-format' // 내보내기 파일로 보이지 않음
   | 'no-messages' // 형식은 맞지만 사람이 보낸 메시지가 없음
   | 'bad-zip' // zip이 깨졌거나 안에 대화 파일이 없음
+  | 'mixed-files' // 서로 다른 방이나 다른 기기의 파일을 함께 골랐음
   | 'too-large' // 처리 한도 초과
+
+/** 분석 한 단계(읽기, 집계)가 이보다 오래 걸리면 멈춘 것으로 본다. 한도인 300MB를 느린 휴대폰에서 읽는 시간보다 넉넉하다 */
+export const TIME_LIMIT = 90_000
 
 export class ParseError extends Error {
   constructor(public readonly code: ParseErrorCode) {
@@ -152,6 +166,11 @@ export interface Report {
   pairs: { a: number; b: number; count: number }[]
 }
 
+/** 이번 결산의 해 */
+export const THIS_YEAR = 2026
+/** "올해"는 이번 결산의 해에만 쓴다. 지난 해는 "2025년", 전체 기간은 "그동안" */
+export const yearWord = (year: number | null) => (year === null ? '그동안' : year === THIS_YEAR ? '올해' : `${year}년`)
+
 /** 메시지가 이보다 적은 해는 "전체 기간으로 볼까요?"를 권한다 */
 export const FEW_MESSAGES = 30
 
@@ -163,6 +182,7 @@ export interface ChatInfo {
   users: number
   /** 최신 연도부터 */
   years: { year: number; count: number }[]
+  notes: Notes
 }
 
 export type WorkerRequest =

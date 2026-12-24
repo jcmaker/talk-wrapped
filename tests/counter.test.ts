@@ -1,0 +1,106 @@
+import { mkdtempSync } from 'node:fs'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { analyzed, track } from '../src/events.ts'
+import { createCounter } from '../server/counter.ts'
+
+let server: Server
+let base: string
+const file = () => join(mkdtempSync(join(tmpdir(), 'counter-')), 'counts.db')
+async function start(db: string) {
+  server = createServer(createCounter(db, 'secret'))
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+}
+const send = async (body: string, headers = {}) => (await fetch(`${base}/e`, { method: 'POST', body, headers })).status
+const stats = (query = '?format=json', auth = `Basic ${btoa('any:secret')}`) => fetch(`${base}/stats${query}`, { headers: { authorization: auth } })
+const total = async () => ((await (await stats()).json()) as { total: Record<string, number> }).total
+
+beforeEach(() => start(file()))
+afterEach(() => {
+  server.close()
+  vi.unstubAllGlobals()
+})
+
+test('목록에 있는 이벤트만 센다', async () => {
+  expect(await send('visit')).toBe(204)
+  expect(await send('visit')).toBe(204)
+  for (const bad of ['', 'visit ', 'VISIT', 'login', '김민준', 'visit 김민준', 'analyze_done', 'analyze_done mac people_4 messages_under_1000', '__proto__', "visit'); DROP TABLE counts;--"]) expect(await send(bad), bad).toBe(400)
+  expect(await send('visit'.repeat(1000))).toBe(413)
+  expect(await send('visit', { 'sec-fetch-site': 'cross-site' })).toBe(403)
+  expect((await fetch(`${base}/e`)).status).toBe(405)
+  expect(await total()).toEqual({ visit: 2 })
+})
+
+test('분석 완료는 형식과 구간을 따로 센다. 정확한 수는 구간으로만 나간다', async () => {
+  expect(analyzed({ format: 'mac-csv', users: 2, total: 999 })).toBe('analyze_done mac people_2 messages_under_1000')
+  expect(analyzed({ format: 'windows', users: 3, total: 1000 })).toBe('analyze_done windows people_3-9 messages_1000-9999')
+  expect(analyzed({ format: 'android', users: 9, total: 99_999 })).toBe('analyze_done android people_3-9 messages_10000-99999')
+  for (const format of ['mac-csv', 'windows', 'android', 'ios'] as const)
+    for (const users of [1, 5, 1234]) for (const n of [1, 5000, 50_000, 1_234_567]) expect(await send(analyzed({ format, users, total: n }))).toBe(204)
+  const t = await total()
+  expect(t).toMatchObject({ analyze_done: 48, 'analyze_done:ios': 12, 'analyze_done:people_10+': 16, 'analyze_done:messages_100000+': 12 })
+  expect(Object.keys(t)).toHaveLength(12)
+})
+
+test('통계는 비밀번호가 있어야 보이고 표·JSON·CSV로 준다', async () => {
+  await send('visit')
+  for (const auth of ['', 'Basic', `Basic ${btoa('any:wrong')}`, 'Bearer', 'Bearer x', `Weird ${btoa('any:secret')}`, `Basic ${btoa('secret')}`, 'Bearer secret x']) expect((await stats('', auth)).status, auth).toBe(401)
+  expect((await stats('', 'Bearer secret')).status).toBe(200)
+  expect(await (await stats('')).text()).toContain('<td>visit</td><td>1</td><td>1</td>')
+  expect(await (await stats('?format=csv')).text()).toMatch(/^day,event,count\n\d{4}-\d\d-\d\d,visit,1$/)
+})
+
+test('비밀번호를 계속 틀리면 1분 동안 맞는 것도 보지 않는다', async () => {
+  let now = 1_800_000_000_000
+  vi.spyOn(Date, 'now').mockImplementation(() => now)
+  const codes = []
+  for (let i = 0; i < 12; i++) codes.push((await stats('', `Bearer wrong-${i}`)).status)
+  expect(codes).toEqual([...Array<number>(10).fill(401), 429, 429])
+  expect((await stats()).status).toBe(429)
+  expect((await fetch(`${base}/stats`)).status).toBe(401) // 비밀번호를 묻는 첫 요청은 세지 않는다
+  expect(await send('visit')).toBe(204)
+  now += 60_000
+  expect((await stats()).status).toBe(200)
+  vi.restoreAllMocks()
+})
+
+test('다시 켜도 숫자가 남고, 비밀번호를 정하지 않으면 통계가 없다', async () => {
+  const db = file()
+  server.close()
+  await start(db)
+  await send('link_open')
+  server.close()
+  await start(db)
+  await send('link_open')
+  expect(await total()).toEqual({ link_open: 2 })
+  const none = createServer(createCounter(':memory:', undefined))
+  await new Promise<void>((r) => none.listen(0, '127.0.0.1', r))
+  expect((await fetch(`http://127.0.0.1:${(none.address() as AddressInfo).port}/stats`)).status).toBe(404)
+  none.close()
+})
+
+test('1초에 100개를 넘으면 버린다', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000)
+  const codes = await Promise.all(Array.from({ length: 120 }, () => send('visit')))
+  vi.restoreAllMocks()
+  expect(codes.filter((c) => c === 204)).toHaveLength(100)
+  expect(codes.filter((c) => c === 429)).toHaveLength(20)
+})
+
+test('추적 거부를 켜면 보내지 않고, 전송이 막혀도 예외가 없다', () => {
+  const sendBeacon = vi.fn()
+  vi.stubGlobal('navigator', { sendBeacon })
+  track('visit')
+  expect(sendBeacon).toHaveBeenCalledExactlyOnceWith('/e', 'visit')
+  vi.stubGlobal('navigator', { sendBeacon, doNotTrack: '1' })
+  track('visit')
+  vi.stubGlobal('navigator', { sendBeacon, globalPrivacyControl: true })
+  track('visit')
+  expect(sendBeacon).toHaveBeenCalledTimes(1)
+  vi.stubGlobal('navigator', {})
+  expect(() => track('visit')).not.toThrow()
+})

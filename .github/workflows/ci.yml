@@ -1,0 +1,43 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run check
+  # 실제 배포와 같은 컨테이너(Caddy)를 띄워 헤더와 화면을 함께 검사한다
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: { project: [mobile, desktop, iphone] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: docker build -t talk-wrapped .
+      - run: docker run -d --name web -e PORT=3000 -p 3000:3000 talk-wrapped
+      - run: node scripts/check-server.mjs http://localhost:3000
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run e2e -- --project=${{ matrix.project }}
+        env: { E2E_BASE_URL: 'http://localhost:3000' }
+      - if: failure()
+        run: docker logs web
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with: { name: 'test-results-${{ matrix.project }}', path: test-results }
