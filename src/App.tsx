@@ -140,6 +140,10 @@ function Main() {
       setView(next.view)
     }
     addEventListener('popstate', sync)
+    // 통짜 글꼴은 첫 화면이 다 뜨자마자 받는다. WebKit은 이 파일을 풀 때 화면을 잠깐 멈추므로 진행률이 도는 중과 겹치지 않게 앞당긴다
+    const early = () => void document.fonts.ready.then(loadContentFonts)
+    if (document.readyState === 'complete') early()
+    else addEventListener('load', early, { once: true })
     // 첫 화면이 뜬 뒤 나머지 코드를 받아 둔다. 이후에는 네트워크가 끊겨도 분석이 된다
     const warm = setTimeout(() => {
       if (history.state !== 'in') getWorker() // 이미 파일을 골랐으면 필요할 때 만든다
@@ -147,6 +151,7 @@ function Main() {
     }, 1500)
     return () => {
       removeEventListener('popstate', sync)
+      removeEventListener('load', early)
       clearTimeout(warm)
     }
   }, [getWorker, reset])
