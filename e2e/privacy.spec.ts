@@ -135,16 +135,16 @@ test('글꼴까지 받아 둔 뒤에는 오프라인에서도 드문 글자가 �
 test('카카오톡 안: 확인하기 전에는 대화가 담긴 주소를 만들지 않는다', async ({ browser, baseURL, live }) => {
   const context = await browser.newContext({ baseURL, userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36;KAKAOTALK 2610000' })
   if (live) await context.route('**/e', (route) => route.fulfill({ status: 204 }))
-  // 앱 주소로 넘어가는 순간의 값을 적어 둔다
-  await context.addInitScript(() => {
+  const page = await context.newPage()
+  await page.goto('/')
+  test.skip(!(await page.evaluate(() => 'navigation' in window)), '이 브라우저는 앱 주소로 넘어가는 값을 볼 수 없다')
+  // 앱 주소로 넘어가는 순간의 값을 적어 둔다. 리눅스 WebKit은 페이지가 열리기 전에 건 감시를 잃으므로 열린 뒤에 건다
+  await page.evaluate(() => {
     const opened: string[] = ((window as any).opened = [])
     ;(window as any).navigation?.addEventListener('navigate', (e: any) => {
       if (e.destination.url.startsWith('kakaotalk:')) opened.push(decodeURIComponent(e.destination.url))
     })
   })
-  const page = await context.newPage()
-  await page.goto('/')
-  test.skip(!(await page.evaluate(() => 'navigation' in window)), '이 브라우저는 앱 주소로 넘어가는 값을 볼 수 없다')
   await upload(page, A)
   await expect(story(page)).toBeVisible()
   await page.keyboard.press('End')
