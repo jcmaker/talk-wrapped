@@ -76,4 +76,4 @@ GitHub 연동으로 배포하려면 대시보드에서 서비스에 저장소의
 | 공유 링크 | 지금 열린 주소 | 그 주소 |
 | `og:image` | Railway가 발급한 도메인 | 그 주소 |
 
-`talkwrapped.com`을 연결한 뒤에는 서비스 변수로 `VITE_SITE_URL=https://talkwrapped.com`을 넣고 다시 배포한다.
+운영은 `.railway/railway.ts`에서 `VITE_SITE_URL=https://talkwrapped.com`을 준다. 그래서 Railway 기본 도메인에서 만든 공유 링크도 `talkwrapped.com`을 가리킨다.
