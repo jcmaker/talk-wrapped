@@ -1,0 +1,255 @@
+import { readFileSync } from 'node:fs'
+import { AxeBuilder } from '@axe-core/playwright'
+import { expect, type Page, test } from '@playwright/test'
+
+const fixture = (name: string) => `tests/fixtures/${name}`
+const SECRET_NAMES = ['김민준', '박서연', '이도윤', '최하은']
+
+const pick = (page: Page, ...files: string[]) => page.locator('input[type=file]').first().setInputFiles(files.map(fixture))
+const story = (page: Page) => page.getByRole('region', { name: '톡 연말결산' })
+const card = (page: Page) => page.getByRole('region', { name: '카드 미리보기' }).getByRole('img')
+
+/** 끝까지 넘기며 본 장의 제목을 모은다 */
+async function finishStory(page: Page): Promise<string[]> {
+  await expect(story(page)).toBeVisible()
+  const seen: string[] = []
+  const done = page.getByRole('heading', { name: '결산 카드가 나왔어요' })
+  for (let i = 0; i < 25 && !(await done.isVisible()); i++) {
+    seen.push((await story(page).locator('[aria-live]').textContent()) ?? '')
+    await page.keyboard.press('ArrowRight')
+  }
+  await expect(done).toBeVisible()
+  return seen
+}
+
+async function cardSize(page: Page, width: number, height: number) {
+  await expect
+    .poll(() => card(page).evaluate((el) => [(el as HTMLImageElement).naturalWidth, (el as HTMLImageElement).naturalHeight]), { timeout: 15_000 })
+    .toEqual([width, height])
+}
+
+async function pickYear(page: Page, name = /2026/) {
+  await page.getByRole('button', { name }).click()
+}
+
+/** 링크 복사 버튼이 클립보드에 넣은 주소를 돌려준다 */
+async function copyLink(page: Page, hideNames = false): Promise<string> {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void (document.documentElement.dataset.copied = t) } })
+  })
+  await page.getByRole('button', { name: '링크 복사' }).click()
+  const dialog = page.getByRole('dialog', { name: '링크를 보내기 전에' })
+  await expect(dialog).toContainText('대화 원문')
+  if (hideNames) await dialog.getByRole('switch', { name: '이름 가리기' }).click()
+  await dialog.getByRole('button', { name: '링크 복사' }).click()
+  await expect(dialog).toBeHidden()
+  return (await page.locator('html').getAttribute('data-copied'))!
+}
+
+test('샘플 체험 → 스토리 끝까지 → 카드 두 비율과 저장', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  await page.goto('/')
+  await page.getByRole('button', { name: '샘플로 체험하기' }).click()
+  const seen = await finishStory(page)
+  expect(seen.length).toBeGreaterThanOrEqual(11)
+  expect(new Set(seen).size).toBe(seen.length)
+
+  await cardSize(page, 1080, 1920)
+  await page.getByText('정사각 1:1').click()
+  await cardSize(page, 1080, 1080)
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '이미지 저장' }).click()])
+  const png = readFileSync((await download.path())!)
+  expect(png.subarray(1, 4).toString()).toBe('PNG')
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1080])
+  expect(png.length).toBeGreaterThan(20_000)
+  expect(errors).toEqual([])
+})
+
+test('파일을 올린 뒤 밖으로 나가는 요청이 없고, 시도해도 막힌다', async ({ page }) => {
+  await page.goto('/')
+  const { origin } = new URL(page.url())
+  const sent: string[] = []
+  page.context().on('request', (r) => {
+    const url = new URL(r.url())
+    // 허용: 같은 주소의 정적 파일을 본문·쿼리 없이 GET, 그리고 브라우저 안의 blob/data
+    const local = ['blob:', 'data:'].includes(url.protocol)
+    const asset = url.origin === origin && r.method() === 'GET' && r.postData() === null && url.search === '' && /^\/assets\/[\w.[\]-]+$/.test(url.pathname)
+    if (!local && !asset) sent.push(`${r.method()} ${r.url()}`)
+  })
+  page.on('websocket', (ws) => sent.push(`WS ${ws.url()}`))
+
+  await pick(page, 'mac.csv')
+  await pickYear(page)
+  await finishStory(page)
+  await cardSize(page, 1080, 1920)
+  await copyLink(page)
+  expect(sent).toEqual([])
+
+  // 정책이 실제로 막는지: 페이지 안에서 일부러 내보내 본다
+  const leaks = await page.evaluate(async (own) => {
+    const blocked: string[] = []
+    document.addEventListener('securitypolicyviolation', (e) => blocked.push(e.effectiveDirective))
+    const results = await Promise.all([
+      fetch('https://example.com/x', { method: 'POST', body: 'x', mode: 'no-cors' }).then(() => 'sent', () => 'blocked'),
+      fetch(`${own}/x`, { method: 'POST', body: 'x' }).then(() => 'sent', () => 'blocked'),
+      new Promise((r) => {
+        const img = new Image()
+        img.addEventListener('load', () => r('sent'))
+        img.addEventListener('error', () => r('blocked'))
+        img.src = 'https://example.com/x.png?d=1'
+      }),
+    ])
+    await new Promise((r) => setTimeout(r, 200))
+    return { results, blocked: [...new Set(blocked)].toSorted() }
+  }, origin)
+  expect(leaks).toEqual({ results: ['blocked', 'blocked', 'blocked'], blocked: ['connect-src', 'img-src'] })
+})
+
+for (const file of ['mac.csv', 'windows.txt', 'android.txt', 'ios.txt'])
+  test(`실제 형식 업로드: ${file}`, async ({ page }) => {
+    await page.goto('/')
+    await pick(page, file)
+    await expect(page.getByRole('button', { name: /2025/ })).toBeVisible()
+    await pickYear(page)
+    const seen = await finishStory(page)
+    expect(seen.join(' ')).toContain('박서연') // 2026년 최다 발화자
+    await expect(card(page)).toHaveAttribute('alt', /70/)
+  })
+
+test('나뉜 iPhone 파일을 함께 올린다', async ({ page }) => {
+  await page.goto('/')
+  await pick(page, 'ios-split-1.txt', 'ios-split-2.txt')
+  await expect(story(page).or(page.getByRole('button', { name: /2026/ }))).toBeVisible()
+})
+
+test('잘못된 파일은 이유와 기기별 안내를 보여 주고, 다시 고르면 이어진다', async ({ page }) => {
+  await page.goto('/')
+  await pick(page, 'not-a-chat.txt')
+  await expect(page.getByRole('heading', { name: '대화 파일이 아닌 것 같아요' })).toBeFocused()
+  for (const device of ['Android', 'iPhone', 'PC', 'Mac']) {
+    await page.getByRole('tab', { name: device }).click()
+    await expect(page.getByRole('tabpanel')).toBeVisible()
+  }
+  await pick(page, 'windows.txt', 'mac.csv')
+  await expect(page.getByRole('heading', { name: '장부가 섞였어요' })).toBeVisible()
+  await pick(page, 'windows.txt')
+  await expect(page.getByRole('button', { name: /2026/ })).toBeVisible()
+})
+
+test('공유 링크: 파일 없이 같은 결산이 열리고 랜딩으로 이어진다', async ({ page, context }) => {
+  await page.goto('/')
+  await pick(page, 'windows.txt')
+  await pickYear(page)
+  const original = await finishStory(page)
+  const link = await copyLink(page)
+  test.info().annotations.push({ type: '링크 길이', description: String(link.length) })
+
+  const other = await context.newPage()
+  const requested: string[] = []
+  other.on('request', (r) => requested.push(r.url()))
+  await other.goto(link)
+  const replay = await finishStory(other)
+  expect(replay).toHaveLength(original.length)
+  expect(replay[0]).toBe(original[0])
+  expect(requested.filter((u) => u.includes('#') || u.includes('r=1'))).toEqual([])
+  await cardSize(other, 1080, 1920)
+  await other.getByRole('button', { name: '내 톡방도 해보기' }).click()
+  await expect(other.getByRole('button', { name: '대화 파일 고르기' })).toBeVisible()
+  expect(new URL(other.url()).hash).toBe('')
+})
+
+test('이름을 가린 링크에는 실명이 화면 어디에도 없다', async ({ page, context }) => {
+  await page.goto('/')
+  await pick(page, 'android.txt')
+  await pickYear(page)
+  await finishStory(page)
+  const link = await copyLink(page, true)
+  const other = await context.newPage()
+  await other.goto(link)
+  await expect(story(other)).toBeVisible()
+  let text = ''
+  for (let i = 0; i < 25 && (await story(other).isVisible()); i++) {
+    text += await other.locator('body').innerText()
+    await other.keyboard.press('ArrowRight')
+  }
+  text += (await card(other).getAttribute('alt')) ?? ''
+  expect(text).toContain('수다왕 A')
+  for (const name of SECRET_NAMES) for (const part of [name, name.slice(1)]) expect(text).not.toContain(part)
+  await expect(other.getByRole('switch')).toHaveCount(0)
+})
+
+test('깨진 링크와 모르는 버전은 오류 화면으로 간다', async ({ page }) => {
+  await page.goto('/#r=1.AAAAinvalid')
+  await expect(page.getByRole('heading', { name: '링크가 잘렸거나 손상됐어요' })).toBeVisible()
+  await page.goto('/#r=99.AAAA')
+  await expect(page.getByRole('heading', { name: '이 링크는 읽을 수 없는 판이에요' })).toBeVisible()
+  await page.getByRole('button', { name: '처음으로' }).click()
+  await expect(page.getByRole('button', { name: '대화 파일 고르기' })).toBeVisible()
+})
+
+test('뒤로 가기는 사이트를 떠나지 않고 랜딩으로 온다', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: '샘플로 체험하기' }).click()
+  await expect(story(page)).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('button', { name: '대화 파일 고르기' })).toBeVisible()
+})
+
+test('페이지가 열린 뒤에는 네트워크가 끊겨도 분석된다', async ({ page, context }) => {
+  await page.goto('/', { waitUntil: 'load' })
+  await page.waitForTimeout(3000) // 나머지 코드를 미리 받는 시간
+  await context.setOffline(true)
+  await pick(page, 'windows.txt')
+  await pickYear(page)
+  await finishStory(page)
+  await cardSize(page, 1080, 1920)
+})
+
+test('탭·일시정지·동작 줄이기', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.getByRole('button', { name: '샘플로 체험하기' }).click()
+  await expect(page.getByRole('button', { name: '재생' })).toBeVisible() // 자동 넘김이 꺼진 채 시작
+  const live = story(page).locator('[aria-live]')
+  await expect(live).toContainText('중 1.')
+  const box = (await story(page).boundingBox())!
+  await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.5)
+  await expect(live).toContainText('중 2.')
+  await page.mouse.click(box.x + box.width * 0.1, box.y + box.height * 0.5)
+  await expect(live).toContainText('중 1.')
+})
+
+test('카카오톡 안에서는 다른 브라우저로 열기를 안내한다', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, userAgent: 'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36;KAKAOTALK 2610000' })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.getByText('카카오톡 안에서는 파일 고르기가 안 될 수 있어요')).toBeVisible()
+  await expect(page.getByRole('button', { name: '다른 브라우저로 열기' }).or(page.getByRole('link', { name: '다른 브라우저로 열기' }))).toBeVisible()
+  await context.close()
+})
+
+test('자동 접근성 검사(axe): 랜딩·스토리 전 장·결과·오류', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const scan = async (where: string) => {
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html} ${v.nodes[0]?.failureSummary}`), where).toEqual([])
+  }
+  await page.goto('/')
+  await scan('랜딩')
+  await page.getByRole('button', { name: '샘플로 체험하기' }).click()
+  await expect(story(page)).toBeVisible()
+  for (let i = 1; await story(page).isVisible(); i++) {
+    await page.waitForTimeout(100)
+    if (await story(page).isVisible()) await scan(`스토리 ${i}장`)
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(100)
+  }
+  await cardSize(page, 1080, 1920)
+  await scan('결과')
+  await page.goto('/#r=1.AAAA')
+  await page.reload()
+  await scan('오류')
+})
