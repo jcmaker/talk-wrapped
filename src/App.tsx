@@ -70,6 +70,7 @@ function Main() {
   const visited = useRef(false)
   const finished = useRef<Loaded | null>(null)
   const limit = useRef(0)
+  const leaving = useRef(new AbortController())
   const [fonts, setFonts] = useState(false)
 
   /** Worker를 없앤다. 원문은 Worker 메모리에만 있으므로 함께 사라진다 */
@@ -122,6 +123,8 @@ function Main() {
   /** 원문을 쥔 Worker까지 버리고 처음 화면으로 */
   const reset = useCallback(() => {
     dropWorker()
+    leaving.current.abort()
+    leaving.current = new AbortController()
     finished.current = null
     setLoaded(null)
     setAnonymous(false)
@@ -230,8 +233,9 @@ function Main() {
           onExit={() => setView({ at: 'result' })}
           onSaveSlide={(slide) => {
             setNotice('')
+            const left = leaving.current.signal
             loadSaveSlide()
-              .then((m) => m.saveSlide(slide))
+              .then((m) => m.saveSlide(slide, left))
               .catch(() => setNotice('이미지를 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.'))
           }}
         />

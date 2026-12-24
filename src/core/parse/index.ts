@@ -49,11 +49,6 @@ export function parseFiles(files: RawFile[], onProgress?: OnProgress): ParsedCha
 const biggest = (parts: ParsedFile[]) => parts.reduce((a, b) => (b.rows.length > a.rows.length ? b : a))
 
 const keyOf = (r: Row) => `${r.t}\n${r.name}\n${r.text}`
-const tally = (rows: Row[]) => {
-  const n = new Map<string, number>()
-  for (const r of rows) n.set(keyOf(r), (n.get(keyOf(r)) ?? 0) + 1)
-  return n
-}
 
 /**
  * 시간순으로 합친다. 내보내기는 시간순이므로, 뒤 파일이 앞 파일의 끝보다 **먼저** 시작할 때만 두 파일이 정말 겹친 것이다.
@@ -62,25 +57,30 @@ const tally = (rows: Row[]) => {
  */
 function merge(parts: ParsedFile[]): { rows: Row[]; repeats: number } {
   const sorted = parts.map((p) => p.rows.toSorted((a, b) => a.t - b.t)).toSorted((a, b) => a[0]!.t - b[0]!.t || b.length - a.length)
-  let out = sorted[0]!
+  const out: Row[] = []
+  const have = new Map<string, number>() // 지금까지 남긴 메시지의 횟수. 뒤 파일과 겹칠 수 있는 구간만 적는다
+  let end = -Infinity
   let repeats = 0
-  for (const rows of sorted.slice(1)) {
-    const start = rows[0]!.t
-    const end = out.at(-1)!.t
-    const have = tally(out.filter((r) => r.t >= start))
-    if (start >= end) {
-      for (const [key, n] of tally(rows.filter((r) => r.t === end))) repeats += Math.min(n, have.get(key) ?? 0)
-      out = [...out, ...rows]
-      continue
+  for (const [i, rows] of sorted.entries()) {
+    const next = sorted[i + 1]?.[0]!.t ?? Infinity
+    const overlaps = rows[0]!.t < end
+    const seen = new Map<string, number>()
+    for (const r of rows) {
+      if (r.t > end && r.t < next) {
+        out.push(r) // 이 파일에만 있을 수 있는 구간
+        continue
+      }
+      const key = keyOf(r)
+      const nth = (seen.get(key) ?? 0) + 1
+      seen.set(key, nth)
+      const known = nth <= (have.get(key) ?? 0)
+      if (known && !overlaps) repeats++
+      if (!known || !overlaps) out.push(r)
     }
-    const fresh = rows.filter((r) => {
-      const left = r.t <= end ? (have.get(keyOf(r)) ?? 0) : 0
-      if (left) have.set(keyOf(r), left - 1)
-      return !left
-    })
-    out = [...out, ...fresh].toSorted((a, b) => a.t - b.t)
+    for (const [key, n] of seen) have.set(key, overlaps ? Math.max(n, have.get(key) ?? 0) : n + (have.get(key) ?? 0))
+    end = Math.max(end, rows.at(-1)!.t)
   }
-  return { rows: out, repeats }
+  return { rows: out.sort((a, b) => a.t - b.t), repeats }
 }
 
 const isZip = (b: Uint8Array) => b[0] === 0x50 && b[1] === 0x4b && ((b[2] === 3 && b[3] === 4) || (b[2] === 5 && b[3] === 6))

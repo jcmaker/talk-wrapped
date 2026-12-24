@@ -1,3 +1,4 @@
+import { cut } from '../text.ts'
 import type { ChatInfo, DateStr, Member, Message, OnProgress, ParsedChat, Report } from '../types.ts'
 import { assignAwards, type Stats } from './award.ts'
 import { analyzeWords } from './words.ts'
@@ -173,7 +174,7 @@ export function buildReport(chat: ParsedChat, year: number | null, onProgress?: 
       longest: longest && {
         member: index.get(longest.user)!,
         length: longest.length,
-        quote: [...longest.text].slice(0, 120).join(''),
+        quote: cut(longest.text, 120),
       },
     },
     pairs: [...pairs]

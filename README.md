@@ -81,7 +81,7 @@ E2E_BASE_URL=https://주소 npm run e2e   # 이미 떠 있는 서버 검사
 - DNT·GPC를 켠 브라우저는 보내지 않는다. 실패하면 다시 보내지 않는다.
 - 전체 합산 초당 100건까지만 센다. 스크립트로 숫자를 부풀리는 것은 완전히 막을 수 없다.
 
-조회: `https://talkwrapped.com/stats`를 열고 아이디는 아무거나, 비밀번호에 Railway 서비스 `web`의 변수 `STATS_TOKEN` 값을 넣는다. `?format=csv`, `?format=json`도 된다. 변수를 비우면 통계 경로는 404다. 1분에 10번 틀리면 그 1분이 끝날 때까지 맞는 값도 429로 거절한다.
+조회: `https://talkwrapped.com/stats`를 열고 아이디는 아무거나, 비밀번호에 Railway 서비스 `web`의 변수 `STATS_TOKEN` 값을 넣는다. `?format=csv`, `?format=json`도 된다. 변수를 비우면 통계 경로는 404다. 틀린 값에는 1초 늦게 답하고, 맞는 값에는 언제나 바로 답한다. 막아 주는 것은 토큰의 길이이므로 아래처럼 긴 난수를 쓴다.
 
 ## 배포 (Railway)
 
@@ -93,7 +93,7 @@ openssl rand -hex 24 | railway variable set STATS_TOKEN --stdin --skip-deploys -
 railway config plan       # .railway/railway.ts: 서비스 web, 볼륨, 도메인, /healthz 헬스체크
 railway config apply
 railway domain            # 기본 도메인 발급 (OG 이미지 절대 주소에 쓰이므로 배포보다 먼저)
-railway up
+npm run deploy            # 커밋한 상태이고 그 커밋의 CI 4개가 모두 성공했을 때만 올린다
 node scripts/check-server.mjs https://발급된-도메인
 ```
 
@@ -113,10 +113,10 @@ GitHub 연동으로 배포하려면 대시보드에서 서비스에 저장소의
 
 ## 알려진 한계
 
-고치지 않기로 한 것이다. 이유는 [ADR 0013](docs/adr/0013-보안-리뷰-대응.md)에 있다.
+고치지 않기로 한 것이다. 이유는 [ADR 0013](docs/adr/0013-보안-리뷰-대응.md)과 [0014](docs/adr/0014-통계-잠금-대신-지연과-배포-조건.md)에 있다.
 
 - 이벤트 숫자(`/e`)는 스크립트로 부풀리거나, 초당 한도를 채워 다른 사람의 집계를 빠뜨릴 수 있다. 추세만 본다.
-- `/stats` 잠금은 전체 합산이라 누가 일부러 틀리면 주인도 그동안 못 본다.
+- `/stats`는 IP를 쓰지 않아 사람별로 시도 횟수를 막지 못한다. 토큰이 짧으면 안전하지 않다.
 - 이미지를 저장하면 그 이미지의 `blob:` 주소가 같은 탭에서 60초 동안 남는다. 일찍 지우면 일부 브라우저에서 저장이 끊긴다.
 - 공유 링크는 연 사람의 브라우저 방문 기록에 주소째 남고, 회수할 수 없다.
 - Docker 이미지와 GitHub Actions는 다이제스트가 아니라 태그로 가리킨다.

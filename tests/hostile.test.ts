@@ -1,3 +1,4 @@
+import { zipSync } from 'fflate'
 import { expect, test } from 'vitest'
 import { buildReport } from '../src/core/aggregate/index.ts'
 import { parseFiles } from '../src/core/parse/index.ts'
@@ -40,4 +41,13 @@ test('콜론이 든 이름을 끝없이 초대하는 파일', () => {
 test('사람마다 시스템 문구처럼 보이는 줄이 있는 파일', () => {
   const chat = within(() => parse(many(30_000, (i) => `${at}가${i} : 나님이 나갔습니다.`)))
   expect(chat.messages).toHaveLength(30_000)
+})
+test('겹치는 분할 파일이 아주 많은 압축 파일', () => {
+  const enc = new TextEncoder()
+  const head = '방 님과 카카오톡 대화\n저장한 날짜 : 2026년 12월 1일 오후 1:00\n\n'
+  // 앞줄은 모든 파일에 똑같이 있고 뒷줄은 파일마다 다르다
+  const files = Object.fromEntries(Array.from({ length: 12_000 }, (_, i) => [`t${i}.txt`, enc.encode(`${head}${at}가 : 안녕\n2026년 1월 1일 오전 10:00, 나 : ${i}번`)]))
+  const zip = zipSync(files, { level: 0 })
+  const chat = within(() => parseFiles([{ name: 'a.zip', bytes: zip }]))
+  expect(chat.messages).toHaveLength(12_001)
 })

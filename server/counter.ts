@@ -14,8 +14,10 @@ const COLUMNS = [...EVENTS, ...[...FORMATS, ...PEOPLE, ...MESSAGES].map((x) => `
 const MAX_BODY = 100
 // ponytail: IP를 다루지 않으려고 전체 합산으로만 제한한다. 한 사람이 한도를 채우면 그동안 다른 사람 것이 빠진다
 const MAX_PER_SECOND = 100
-/** 1분에 이만큼 틀리면 그 1분이 끝날 때까지 맞는 비밀번호도 보지 않는다. 역시 전체 합산이다 */
-const MAX_WRONG = 10
+/** 틀린 비밀번호의 답은 늦춘다. 맞는 비밀번호는 언제나 바로 답하므로 남이 일부러 틀려도 주인을 막지 못한다 */
+const WRONG_DELAY = 1000
+/** 답을 기다리는 틀린 요청이 이만큼 쌓이면 더 쥐고 있지 않고 바로 429로 끊는다 */
+const MAX_WAITING = 50
 
 const sha = (s: string) => createHash('sha256').update(s).digest()
 const today = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10) // 한국 날짜
@@ -36,8 +38,7 @@ export function createCounter(file: string, token: string | undefined) {
   const all = db.prepare('SELECT day, event, n FROM counts ORDER BY day DESC, event')
   let second = 0
   let used = 0
-  let minute = 0
-  let wrong = 0
+  let waiting = 0
 
   function count(body: string): number {
     const items = ACCEPT.get(body)
@@ -59,15 +60,18 @@ export function createCounter(file: string, token: string | undefined) {
 
   function stats(req: IncomingMessage, res: ServerResponse, format: string | null) {
     if (!token) return end(res, 404)
-    const now = Math.floor(Date.now() / 60_000)
-    if (now !== minute) [minute, wrong] = [now, 0]
     const auth = req.headers.authorization
-    if (auth && wrong >= MAX_WRONG) return end(res, 429)
     const given = auth ? password(auth) : null
     if (given === null || !timingSafeEqual(sha(given), sha(token))) {
-      if (auth) wrong++
+      if (auth && waiting >= MAX_WAITING) return end(res, 429)
       res.setHeader('WWW-Authenticate', 'Basic realm="stats", charset="UTF-8"')
-      return end(res, 401)
+      if (!auth) return end(res, 401) // 비밀번호를 묻기 전의 첫 요청
+      waiting++
+      setTimeout(() => {
+        waiting--
+        end(res, 401)
+      }, WRONG_DELAY)
+      return
     }
     const rows = all.all() as { day: string; event: string; n: number }[]
     const total: Record<string, number> = {}

@@ -1,4 +1,5 @@
 import { AWARDS, formatDuration } from '../core/awards.ts'
+import { cut } from '../core/text.ts'
 import { yearWord, type DateStr, type Member, type Report, type Slide, type ToneId, type Visual } from '../core/types.ts'
 
 type Row = Extract<Visual, { type: 'roles' }>['rows'][number]
@@ -10,7 +11,7 @@ const MAX_AWARD_PAGES = 3
 const MAX_ROWS = 7
 
 const n = (v: number) => v.toLocaleString('ko-KR')
-const clip = (s: string, max: number) => ([...s].length > max ? `${[...s].slice(0, max).join('')}…` : s)
+const clip = (s: string, max: number) => ([...s].length > max ? `${cut(s, max)}…` : s)
 
 /** 마지막 소리에 받침이 있는지. 소리를 알 수 없는 글자(한자·이모지 등)면 null */
 function hasFinal(word: string): boolean | null {

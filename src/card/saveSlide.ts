@@ -4,8 +4,8 @@ import { toneStyle } from '../ui/tones.ts'
 import { renderSlide } from './renderSlide.ts'
 import { downloadImage, isKakao, shareImage } from './shareImage.ts'
 
-/** 슬라이드 한 장을 9:16 PNG로 만들어 공유 시트 또는 다운로드로 넘긴다 */
-export async function saveSlide(slide: Slide): Promise<void> {
+/** 슬라이드 한 장을 9:16 PNG로 만들어 공유 시트 또는 다운로드로 넘긴다. 결산을 떠나면 left가 끊긴다 */
+export async function saveSlide(slide: Slide, left: AbortSignal): Promise<void> {
   const file = new File([await renderSlide(slide)], `talk-wrapped-${slide.id}.png`, { type: 'image/png' })
   if (!matchMedia('(pointer: coarse)').matches) {
     downloadImage(file)
@@ -15,12 +15,12 @@ export async function saveSlide(slide: Slide): Promise<void> {
     if ((await shareImage(file)) !== 'cancelled') track('slide_save')
   } catch (e) {
     if (!isKakao()) throw e
-    showLongPress(file, `${slide.kicker}. ${slide.title}`)
+    if (!left.aborted) showLongPress(left, file, `${slide.kicker}. ${slide.title}`)
   }
 }
 
 /** 카카오톡 안에서는 저장할 방법이 길게 누르기뿐이라 이미지를 화면에 띄운다 */
-function showLongPress(file: File, alt: string) {
+function showLongPress(left: AbortSignal, file: File, alt: string) {
   const dialog = document.createElement('dialog')
   dialog.className = 'm-auto max-h-dvh w-full max-w-sm bg-bg p-4 text-center font-bold text-fg backdrop:bg-ink/80'
   for (const [name, value] of Object.entries(toneStyle('night'))) dialog.style.setProperty(name, value)
@@ -35,8 +35,11 @@ function showLongPress(file: File, alt: string) {
   close.type = 'button'
   close.textContent = '닫기'
   close.className = 'min-h-12 w-full bg-fg text-bg'
-  close.addEventListener('click', () => dialog.close())
+  const shut = () => dialog.close()
+  close.addEventListener('click', shut)
+  left.addEventListener('abort', shut)
   dialog.addEventListener('close', () => {
+    left.removeEventListener('abort', shut)
     URL.revokeObjectURL(img.src)
     dialog.remove()
   })

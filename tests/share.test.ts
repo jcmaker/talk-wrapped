@@ -207,6 +207,29 @@ test('보이지 않는 글자는 파일과 링크에서 같은 규칙으로 정�
   expect(chat.messages[0]!.text).toBe('안녕\n하세요\u0301\u0301\u0301')
 })
 
+test('길이로 자를 때 글자 묶음을 쪼개지 않고, 보이지 않는 글자뿐이면 이름이 없는 것으로 본다', () => {
+  const family = '👨\u200d👩\u200d👧\u200d👦'
+  const cases: [string, string][] = [
+    [`${'가'.repeat(38)}${family}`, '가'.repeat(38)],
+    [`${'가'.repeat(33)}${family}`, `${'가'.repeat(33)}${family}`],
+    [`${'가'.repeat(39)}🇰🇷`, '가'.repeat(39)],
+    [`${'가'.repeat(39)}e\u0323\u0302\u0308`, '가'.repeat(39)],
+    ['1\ufe0f\u20e3 ❤️\u200d🔥', '1\ufe0f\u20e3 ❤️\u200d🔥'],
+    ...['\u034f', '\ufe0f', '\ufe0e \u034f', '\u0301', '\u200d', '\u{e0100}', ' \u3000 '].map((s): [string, string] => [s, '이름 없음']),
+    ['가\u034f람\ufe0f', '가람'],
+  ]
+  for (const [name, want] of cases) {
+    const report = makeReport(6)
+    report.members[0]!.name = name
+    expect(open(hashOf(report)).members[0]!.name, JSON.stringify(name)).toBe(want)
+    const chat = parseFiles([{ name: 'a.csv', bytes: strToU8(`Date,User,Message\n2026-04-16 09:00:00,"${name}","안녕"`) }])
+    expect(chat.users[0], JSON.stringify(name)).toBe([...name].length > 40 ? name : want)
+  }
+  const report = makeReport(6)
+  report.title = `${'가'.repeat(59)}🇰🇷`
+  expect(open(hashOf(report)).title).toBe('가'.repeat(59))
+})
+
 describe('이름 가리기', () => {
   const r = makeReport(6)
   r.members[0]!.name = '김민지(회사)'
