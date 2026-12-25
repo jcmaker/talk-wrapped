@@ -180,6 +180,41 @@ test('유입 경로·기기·안내 열람·선택 취소는 고정된 이름으
   expect(bodies.join()).not.toMatch(/secret|hada|https?:/)
 })
 
+test('홍보 주소의 표시로 채널을 정하고 바로 지운다. 앞 페이지와 겹쳐 세지 않고, 모르는 표시는 버린다', async ({ browser, baseURL }) => {
+  const device = deviceName()
+  for (const [tag, visit] of [
+    ['disquiet', `visit from_disquiet ${device}`],
+    ['talk', `visit from_messenger${device === 'device_pc' ? '_pc' : ''} ${device}`],
+    ['secret-name', `visit from_geeknews ${device}`], // 앞 페이지로 정한다
+  ] as const) {
+    const context = await browser.newContext({ baseURL })
+    const bodies: string[] = []
+    await context.route('**/e', (route) => {
+      bodies.push(route.request().postData() ?? '')
+      return route.fulfill({ status: 204 })
+    })
+    await context.route('https://news.hada.io/**', (route) => route.fulfill({ contentType: 'text/html', body: `<meta name="referrer" content="unsafe-url"><a href="${baseURL}/#from=${tag}">go</a>` }))
+    const page = await context.newPage()
+    await page.goto('https://news.hada.io/topic')
+    await page.getByRole('link', { name: 'go' }).click()
+    await expect(page.getByRole('button', { name: '대화 파일 고르기' })).toBeVisible()
+    await expect.poll(() => bodies).toEqual([visit])
+    expect(await page.evaluate(() => location.href)).toBe(`${baseURL}/`)
+    await page.reload() // 다시 연 것은 유입이 아니다
+    await expect.poll(() => bodies).toEqual([visit, 'visit'])
+    // 열어 둔 창에 다시 넣어도 더 세지 않고 지운다
+    await page.evaluate(() => void (location.hash = '#from=blog'))
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe('')
+    await expect(page.getByRole('button', { name: '대화 파일 고르기' })).toBeVisible()
+    expect(bodies).toEqual([visit, 'visit'])
+    // 공유 링크는 그대로 읽힌다
+    await page.goto('/#r=1.AAAAinvalid')
+    await expect(page.getByRole('button', { name: '처음으로' })).toBeVisible()
+    expect(await page.evaluate(() => location.hash)).toBe('#r=1.AAAAinvalid')
+    await context.close()
+  }
+})
+
 test('추적 거부를 켜면 안내 열람과 선택 취소도 세지 않고, 공유 링크로 들어온 방문에는 유입 경로가 없다', async ({ browser, baseURL }) => {
   const open = async (optOut: boolean) => {
     const context = await browser.newContext({ baseURL })

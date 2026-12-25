@@ -66,11 +66,29 @@ test('방문은 유입 경로와 기기를 따로 세고, 구간 없는 예전 �
   for (const ok of ['visit', 'guide_open', 'pick_cancel device_iphone']) expect(await send(ok), ok).toBe(204)
   for (const bad of ['visit from_direct', 'visit device_pc', 'visit device_pc from_direct', 'visit from_news.hada.io device_pc', 'visit from_direct device_pc Mozilla/5.0', 'visit https://news.hada.io/ device_pc', 'pick_cancel', 'pick_cancel from_direct', 'guide_open device_pc']) expect(await send(bad), bad).toBe(400)
   const t = await total()
-  expect(t).toMatchObject({ visit: 40 + 36 + 1, story_end: 7, 'visit:from_geeknews': 4, 'visit:device_android': 9, guide_open: 1, pick_cancel: 1, 'pick_cancel:device_iphone': 1 })
+  expect(t).toMatchObject({ visit: 40 + SOURCES.length * DEVICES.length + 1, story_end: 7, 'visit:from_geeknews': 4, 'visit:device_android': SOURCES.length, guide_open: 1, pick_cancel: 1, 'pick_cancel:device_iphone': 1 })
   expect(Object.keys(t).filter((k) => k.startsWith('visit:'))).toHaveLength(SOURCES.length + DEVICES.length) // 조합은 저장하지 않는다
   const html = await (await stats('')).text()
-  for (const has of ['<li>방문 <b>77</b></li>', '<li>안내 페이지 열람 <b>1</b></li>', '<li>파일 선택 취소 <b>1</b></li>', '<th>GeekNews</th><td>4</td>', '<th>iPhone·iPad</th><td>9</td><td>1</td>']) expect(html).toContain(has)
+  for (const has of ['<li>방문 <b>85</b></li>', '<li>안내 페이지 열람 <b>1</b></li>', '<li>파일 선택 취소 <b>1</b></li>', '<th>GeekNews</th><td>4</td>', '<th>iPhone·iPad</th><td>11</td><td>1</td>']) expect(html).toContain(has)
   expect(await (await stats('?format=csv')).text()).toContain(',visit:from_threads,4')
+})
+
+test('완주는 합계를 이어 가며 셋으로 나누고, 완주율은 나눠 센 날부터 내 파일만 본다', async () => {
+  const db = file()
+  server.close()
+  await start(db)
+  for (const ok of ['story_end', 'story_end file', 'story_end sample', 'story_end link']) expect(await send(ok), ok).toBe(204)
+  for (const bad of ['story_end files', 'story_end file x', 'story_end:file']) expect(await send(bad), bad).toBe(400)
+  expect(await total()).toEqual({ story_end: 4, 'story_end:file': 1, 'story_end:sample': 1, 'story_end:link': 1 })
+  const store = new DatabaseSync(db)
+  store.exec("DELETE FROM counts; INSERT INTO counts VALUES ('2026-12-25', 'analyze_done', 90), ('2026-12-25', 'story_end', 35), ('2026-12-26', 'analyze_done', 8), ('2026-12-26', 'story_end', 20), ('2026-12-26', 'story_end:file', 6), ('2026-12-26', 'story_end:sample', 10), ('2026-12-26', 'story_end:link', 4), ('2026-12-27', 'visit', 1)")
+  store.close()
+  const html = await (await stats('')).text()
+  const row = '<td>20</td><td>6</td><td>10</td><td>4</td><td>8</td><td>75%</td>'
+  expect(html).toContain(`<th>2026-12-26</th>${row}`)
+  expect(html).toContain(`<tr><th>합계</th>${row}`)
+  expect(html).toContain('<th>2026-12-27</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>-</td>') // 0으로 나누지 않는다
+  expect(html.split('<th>2026-12-25</th>')).toHaveLength(2) // 나누기 전의 날은 이 표에 없다
 })
 
 test('통계는 비밀번호가 있어야 보이고 표·JSON·CSV로 준다', async () => {
