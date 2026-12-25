@@ -25,6 +25,7 @@ test('토큰을 읽지 못하는 파일의 색이 토큰과 같다', () => {
   const { blue, night } = TONES
   const css = read('src/index.css')
   for (const [name, value] of Object.entries({ BG: blue.bg, FG: blue.fg, ACCENT: blue.accent, 'ON-ACCENT': blue.onAccent, 'COLOR-INK': night.bg })) expect(css).toContain(`--${name}: ${value};`)
+  for (const [name, t] of Object.entries(TONES)) expect(css).toContain(`.tone-${name} { --bg: ${t.bg}; --fg: ${t.fg}; --accent: ${t.accent}; --on-accent: ${t.onAccent}; }`.toUpperCase())
   expect(read('index.html')).toContain(`<META NAME="THEME-COLOR" CONTENT="${blue.bg}" />`)
   expect(new Set(read('public/favicon.svg').match(/#[0-9A-F]{6}/g))).toEqual(new Set([blue.bg, blue.accent]))
 })

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '../ui/Button.tsx'
 import { kakaoExternalUrl, type InApp } from './inApp.ts'
 
-const NAMES: Record<InApp, string> = { kakaotalk: '카카오톡', instagram: '인스타그램', facebook: '페이스북', line: '라인', naver: '네이버 앱' }
+export const NAMES: Record<InApp, string> = { kakaotalk: '카카오톡', instagram: '인스타그램', facebook: '페이스북', line: '라인', naver: '네이버 앱', other: '이 앱' }
 
 function Manual() {
   const [copied, setCopied] = useState<boolean | null>(null)

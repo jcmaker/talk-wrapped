@@ -1,4 +1,5 @@
 import { StrictMode } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { App } from './App.tsx'
 import './index.css'
@@ -9,8 +10,14 @@ for (const type of ['dragover', 'drop'] as const)
     if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
   })
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
+const root = document.getElementById('root')!
+// 빌드 때 넣어 둔 첫 화면(src/prerender.tsx)이 공유받은 결산보다 먼저 보이지 않게 한다
+if (location.hash.startsWith('#r=')) root.replaceChildren()
+// 첫 칠보다 먼저 끝내야 정적 화면과 앱 화면이 두 번 칠해지지 않는다
+flushSync(() =>
+  createRoot(root).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  ),
 )

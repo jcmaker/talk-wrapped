@@ -1,7 +1,12 @@
+import { detectInApp } from '../landing/inApp.ts'
+
 export type ShareOutcome = 'shared' | 'downloaded' | 'cancelled'
 
 /** 카카오톡 인앱 브라우저는 blob 다운로드를 지원하지 않는다 */
 export const isKakao = () => /KAKAOTALK/i.test(navigator.userAgent)
+
+/** 앱 안의 브라우저. 다운로드가 막혀도 알 수 없으므로 길게 누르기로 안내한다 */
+export const isInApp = () => detectInApp(navigator.userAgent) !== null
 
 export const canShareImage = (file: File) => navigator.canShare?.({ files: [file] }) ?? false
 
@@ -18,7 +23,7 @@ export function downloadImage(file: File) {
 
 /**
  * 클릭 직후 바로 불러야 한다(transient activation). 늦어서 거절되면 다운로드로 대신한다.
- * 카카오톡 안에서는 다운로드도 안 되므로 예외를 던져 화면이 길게 누르기를 안내하게 한다.
+ * 앱 안의 브라우저에서는 다운로드가 안 될 수 있으므로 예외를 던져 화면이 길게 누르기를 안내하게 한다.
  */
 export async function shareImage(file: File): Promise<ShareOutcome> {
   if (canShareImage(file)) {
@@ -29,7 +34,7 @@ export async function shareImage(file: File): Promise<ShareOutcome> {
       if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled'
     }
   }
-  if (isKakao()) throw new Error('kakao-download')
+  if (isInApp()) throw new Error('in-app-download')
   downloadImage(file)
   return 'downloaded'
 }

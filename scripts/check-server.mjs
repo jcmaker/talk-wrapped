@@ -1,4 +1,4 @@
-// 떠 있는 서버가 배포 기준(SPA fallback·보안·캐시·압축 헤더)을 지키는지 검사한다.
+// 떠 있는 서버가 배포 기준(정적 본문·404·보안·캐시·압축 헤더)을 지키는지 검사한다.
 // 사용: node scripts/check-server.mjs https://주소
 import assert from 'node:assert/strict'
 import { request as http } from 'node:http'
@@ -30,7 +30,9 @@ const home = await get('/')
 const html = home.body
 assert.equal(home.status, 200)
 assert.equal(h(home, 'cache-control'), 'no-cache, no-transform')
-const scripts = [...html.matchAll(/<script[^>]*>/g)].map((m) => m[0])
+// 구조화 데이터는 실행되지 않는 데이터 블록이라 따로 본다
+const DATA = '<script type="application/ld+json">'
+const scripts = [...html.matchAll(/<script[^>]*>/g)].map((m) => m[0]).filter((tag) => tag !== DATA)
 assert(scripts.length === 1 && / src="\/assets\//.test(scripts[0]), `HTML에 우리 것이 아닌 스크립트가 있음: ${scripts}`)
 const csp = h(home, 'content-security-policy')
 for (const need of ["default-src 'none'", "script-src 'self'", "connect-src 'self'", "form-action 'none'", "frame-ancestors 'none'"]) assert(csp.includes(need), `CSP에 ${need} 없음`)
@@ -43,8 +45,46 @@ assert.equal(h(home, 'strict-transport-security'), 'max-age=31536000; includeSub
 for (const name of ['nel', 'report-to', 'reporting-endpoints']) assert.equal(h(home, name), '', `${name} 헤더가 붙음`)
 
 const deep = await get('/does/not/exist')
-assert.equal(deep.status, 200)
-assert.equal(deep.body, html, 'SPA fallback이 index.html이 아님')
+// 없는 경로는 404이고, 보안 헤더는 홈과 같다
+const SECURITY = ['content-security-policy', 'x-content-type-options', 'x-frame-options', 'referrer-policy', 'permissions-policy', 'cross-origin-opener-policy', 'cross-origin-resource-policy', 'strict-transport-security']
+for (const [path, r] of [['/does/not/exist', deep], ...(await Promise.all(['/nope', '/guide/x', '/404.html', '/assets', '/index.php'].map(async (p) => [p, await get(p)])))]) {
+  assert.equal(r.status, 404, `${path}가 404가 아님`)
+  assert(r.body.includes('없는 페이지예요'), `${path}에 404 화면이 없음`)
+  assert.equal(h(r, 'cache-control'), 'no-store, no-transform')
+  assert.match(h(r, 'content-type'), /text\/html/)
+  for (const name of SECURITY) assert.equal(h(r, name), h(home, name), `${path} 404에 ${name} 다름`)
+}
+
+// 자바스크립트 없이 읽히는 본문
+const text = (s) => s.replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, '')
+const guide = await get('/guide')
+assert.equal(guide.status, 200)
+assert.equal(h(guide, 'cache-control'), 'no-cache, no-transform')
+assert.equal(h(guide, 'content-security-policy'), csp)
+assert(!/<script/.test(guide.body), '안내 페이지에 스크립트가 있음')
+for (const [name, page, path, needs] of [
+  ['홈', html, '/', ['세 단계면', '대화가 서버로 가나요?', 'AI에 대화를 올리나요?', '카카오와 무관한 비공식 서비스']],
+  ['안내', guide.body, '/guide', ['대화내용 내보내기', 'Ctrl+S', '대화 내용 관리', '카카오와 무관한 비공식 서비스']],
+]) {
+  assert.equal(page.match(/<h1/g)?.length, 1, `${name}: h1이 하나가 아님`)
+  for (const need of needs) assert(text(page).includes(need), `${name}: 본문에 "${need}" 없음`)
+  assert(!/ style=/.test(page), `${name}: CSP가 막는 style 속성이 있음`)
+  assert.match(page, new RegExp(`<link rel="canonical" href="https://[\\w.-]+${path}" />`))
+}
+const meta = (page) => [/<title>(.*?)<\/title>/, /name="description" content="(.*?)"/].map((re) => page.match(re)[1])
+assert(meta(html).every((v, i) => v !== meta(guide.body)[i]), '제목이나 설명이 겹침')
+assert(!/카카오톡|카톡/.test(html), '홈에 메신저 이름이 있음(docs/adr/0017)')
+
+// 구조화 데이터: 화면에 있는 질문과 답 그대로
+const graph = JSON.parse(html.split(DATA)[1].split('</script>')[0])['@graph']
+assert.deepEqual(graph.map((x) => x['@type']), ['WebApplication', 'FAQPage'])
+for (const { name, acceptedAnswer } of graph[1].mainEntity) for (const s of [name, acceptedAnswer.text]) assert(text(html).includes(s), `화면에 없는 FAQ: ${s}`)
+
+const sitemap = await get('/sitemap.xml')
+assert.equal(sitemap.status, 200)
+assert.match(h(sitemap, 'content-type'), /xml/)
+assert.deepEqual([...sitemap.body.matchAll(/<loc>(.*?)<\/loc>\s*<lastmod>\d{4}-\d\d-\d\d<\/lastmod>/g)].map((m) => m[1]), ['https://talkwrapped.com/', 'https://talkwrapped.com/guide'])
+assert.match((await get('/robots.txt')).body, /\nSitemap: https:\/\/talkwrapped\.com\/sitemap\.xml\n$/)
 
 const js = html.match(/\/assets\/[^"]+\.js/)[0]
 for (const enc of ['br', 'gzip']) {
@@ -68,6 +108,7 @@ const send = async (body, headers = {}) => (await get('/e', undefined, { method:
 for (let i = 0; i < 20 && (await get('/stats')).status === 502; i++) await new Promise((r) => setTimeout(r, 500))
 assert.equal(await send('hello'), 400)
 assert.equal(await send('visit x'), 400)
+assert.equal(await send('analyze_fail unknown-format'), 400)
 assert.equal(await send('visit'.padEnd(5000)), 413)
 assert.equal(await send('visit', { 'sec-fetch-site': 'cross-site' }), 403)
 const stats = await get('/stats')

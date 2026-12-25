@@ -1,4 +1,4 @@
-export type InApp = 'kakaotalk' | 'instagram' | 'facebook' | 'line' | 'naver'
+export type InApp = 'kakaotalk' | 'instagram' | 'facebook' | 'line' | 'naver' | 'other'
 export type Device = 'android' | 'iphone' | 'windows' | 'mac'
 
 const IN_APP: [InApp, RegExp][] = [
@@ -7,6 +7,8 @@ const IN_APP: [InApp, RegExp][] = [
   ['facebook', /FBAN|FBAV/],
   ['line', /\bLine\//],
   ['naver', /NAVER\(inapp/],
+  // 이름을 모르는 앱. Android 웹뷰는 `; wv)`를 달고, iOS 웹뷰에는 Safari가 없다
+  ['other', /; wv\)|\((?:iPhone|iPad|iPod)(?!.*Safari\/)/],
 ]
 
 /** 메신저·SNS 앱 안에서 열린 브라우저인지. 아니면 null */

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Report, ToneId } from '../core/types.ts'
 import { track } from '../events.ts'
 import { makeShareLink } from '../share/link.ts'
-import { kakaoExternalUrl } from '../landing/inApp.ts'
+import { NAMES } from '../landing/InAppNotice.tsx'
+import { detectInApp, kakaoExternalUrl } from '../landing/inApp.ts'
 import { shareOrigin } from '../site.ts'
 import { Button } from '../ui/Button.tsx'
 import { TONES, toneStyle } from '../ui/tones.ts'
@@ -74,13 +75,14 @@ export default function Result({ report, source, onAnonymousChange, onReplay, on
   const summary = useMemo(() => cardSummary(cardModel(report)), [report])
   const file = card?.report === report && card.tone === tone && card.ratio === ratio ? card.file : null
   const kakao = isKakao()
+  const inApp = detectInApp(navigator.userAgent)
   const canHide = !(source === 'link' && report.anonymous)
 
   const save = () => {
     if (!file) return
     downloadImage(file)
     track('card_save')
-    setStatus('이미지를 저장했어요.')
+    setStatus(inApp ? '저장되지 않았다면 카드를 길게 눌러 저장해 주세요.' : '이미지를 저장했어요.')
   }
   const share = async () => {
     if (!file) return
@@ -129,6 +131,9 @@ export default function Result({ report, source, onAnonymousChange, onReplay, on
                 <p className="font-bold">카카오톡 안에서는 바로 저장할 수 없어요. 카드를 길게 눌러 저장하세요. 다른 브라우저는 첫 화면부터 열려요. 이 결과를 그대로 옮기려면 ‘링크 복사’에서 열 수 있어요.</p>
                 <Button look="solid" onClick={openExternal}>다른 브라우저로 열기</Button>
               </div>
+            )}
+            {inApp && !kakao && (
+              <p className="border-3 border-fg p-4 font-bold">{NAMES[inApp]} 안에서는 이미지 저장이 안 될 수 있어요. 안 되면 카드를 길게 눌러 저장하거나, ‘링크 복사’로 만든 링크를 Chrome이나 Safari에서 열어 주세요.</p>
             )}
             <div className="flex flex-wrap gap-3 *:flex-1 *:whitespace-nowrap">
               {card && canShareImage(card.file) && <Button look="solid" disabled={!file} onClick={share}>공유하기</Button>}

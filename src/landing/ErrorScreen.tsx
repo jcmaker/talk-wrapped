@@ -5,6 +5,8 @@ import { Button } from '../ui/Button.tsx'
 import { Stamp } from '../ui/Stamp.tsx'
 import { toneStyle } from '../ui/tones.ts'
 import { ExportGuide } from './ExportGuide.tsx'
+import { InAppNotice } from './InAppNotice.tsx'
+import { detectInApp } from './inApp.ts'
 import { useFilePicker } from './useFilePicker.tsx'
 
 export interface ErrorScreenProps {
@@ -17,11 +19,11 @@ const COPY: Record<ErrorScreenProps['code'], { title: string; why: string; next:
   empty: {
     title: '빈 파일이에요',
     why: '파일 안에 글자가 하나도 없습니다. 저장이 끝나기 전에 끊겼을 수 있어요.',
-    next: '카카오톡에서 다시 내보낸 파일을 골라 주세요.',
+    next: '메신저에서 다시 내보낸 파일을 골라 주세요.',
   },
   'unknown-format': {
     title: '대화 파일이 아닌 것 같아요',
-    why: '카카오톡이 내보낸 형식을 찾지 못했습니다. 다른 파일이거나, 편집하면서 형식이 바뀌었을 수 있어요.',
+    why: '메신저가 내보낸 형식을 찾지 못했습니다. 다른 파일이거나, 편집하면서 형식이 바뀌었을 수 있어요.',
     next: '아래 순서로 다시 내보낸 뒤, 고치지 않은 파일을 골라 주세요.',
   },
   'no-messages': {
@@ -42,7 +44,7 @@ const COPY: Record<ErrorScreenProps['code'], { title: string; why: string; next:
   'too-large': {
     title: '장부가 너무 두꺼워요',
     why: '한 번에 처리할 수 있는 크기를 넘었습니다.',
-    next: '한 톡방의 파일만 골랐는지 확인하고, 사진과 동영상을 뺀 ‘텍스트 메시지만’으로 다시 내보내 주세요.',
+    next: '한 톡방의 파일만 골랐는지 확인하고, 사진과 동영상을 빼고 텍스트만 다시 내보내 주세요.',
   },
   'too-slow': {
     title: '계산이 끝나지 않아요',
@@ -69,11 +71,17 @@ const COPY: Record<ErrorScreenProps['code'], { title: string; why: string; next:
 export function ErrorScreen({ code, onFiles, onHome }: ErrorScreenProps) {
   const { title, why, next } = COPY[code]
   const isLink = code === 'link-broken' || code === 'link-version'
+  const inApp = detectInApp(navigator.userAgent)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
 
   return (
     <main style={toneStyle('red')} className="min-h-svh bg-bg px-5 py-8 text-fg lg:grid lg:grid-cols-[7fr_5fr] lg:items-start lg:gap-16 lg:p-12">
+      {inApp && !isLink && (
+        <div className="mb-6 lg:col-span-2">
+          <InAppNotice app={inApp} />
+        </div>
+      )}
       <div>
         <Stamp text={isLink ? '무효' : '반려'} className="w-28! text-5xl! lg:w-36! lg:text-6xl!" />
         <h1 ref={heading} tabIndex={-1} className="mt-6 font-display text-[16vw] leading-[1.02] outline-none lg:text-[8.5vw]">

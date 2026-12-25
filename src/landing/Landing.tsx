@@ -1,8 +1,8 @@
 import { useRef, type ReactNode } from 'react'
 import { Button } from '../ui/Button.tsx'
 import { Stamp } from '../ui/Stamp.tsx'
-import { toneStyle } from '../ui/tones.ts'
 import { ExportGuide } from './ExportGuide.tsx'
+import { FAQ } from './faq.ts'
 import { InAppNotice } from './InAppNotice.tsx'
 import { PrivacyDialog } from './PrivacyDialog.tsx'
 import { detectInApp } from './inApp.ts'
@@ -34,7 +34,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
     <>
       {picker}
       <main>
-        <section style={toneStyle('blue')} className={`${PLATE} flex min-h-[calc(100svh-1.5rem)] flex-col pb-5 lg:pb-12`}>
+        <section className={`tone-blue ${PLATE} flex min-h-[calc(100svh-1.5rem)] flex-col pb-5 lg:pb-12`}>
           {inApp && <InAppNotice app={inApp} />}
           <p className="flex items-baseline gap-2 pt-4 text-sm font-bold lg:pt-8 lg:text-base">
             Talk Wrapped
@@ -49,7 +49,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
               </span>
             </h1>
             <div className="pt-3">
-              <p className="text-lg leading-snug font-bold lg:text-2xl">카톡 대화 파일을 넣으면, 누가 제일 떠들었는지 장부로 나옵니다.</p>
+              <p className="text-lg leading-snug font-bold lg:text-2xl">메신저 대화 파일을 넣으면, 누가 제일 떠들었는지 장부로 나옵니다.</p>
               <div className="mt-4 grid gap-2 lg:mt-8">
                 <Button look="accent" className="min-h-14 text-lg" onClick={open}>
                   대화 파일 고르기
@@ -67,7 +67,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
         </section>
 
         <section aria-labelledby="preview" className="lg:grid lg:grid-cols-12">
-          <div style={toneStyle('pink')} className={`${PLATE} overflow-hidden pt-10 pb-8 lg:col-span-12 lg:pt-16`}>
+          <div className={`tone-pink ${PLATE} overflow-hidden pt-10 pb-8 lg:col-span-12 lg:pt-16`}>
             <div className="lg:flex lg:items-baseline lg:justify-between">
               <h2 id="preview" className="font-display text-[17vw] leading-[0.95] lg:text-[7.5vw]">
                 이런 걸 <br className="lg:hidden" />
@@ -81,7 +81,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
             <h3 className="mt-4 text-lg font-bold">올해 가장 긴 웃음</h3>
             <Row label="도윤">ㅋ 47연타</Row>
           </div>
-          <div style={toneStyle('mint')} className={`${PLATE} py-10 lg:col-span-7 lg:py-14`}>
+          <div className={`tone-mint ${PLATE} py-10 lg:col-span-7 lg:py-14`}>
             <h3 className="text-lg font-bold">가장 시끄러운 시각</h3>
             <p className="mt-2 flex items-end gap-3 font-display leading-[0.85]">
               <span className="font-sans text-3xl leading-none font-extrabold whitespace-nowrap lg:text-6xl">새벽</span>
@@ -89,7 +89,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
             </p>
             <p className="mt-6 text-lg">다들 내일 출근한다더니.</p>
           </div>
-          <div style={toneStyle('red')} className={`${PLATE} flex flex-col py-10 lg:col-span-5 lg:py-14`}>
+          <div className={`tone-red ${PLATE} flex flex-col py-10 lg:col-span-5 lg:py-14`}>
             <h3 className="text-lg font-bold">한 사람에 칭호 하나</h3>
             <p className="my-auto py-4 font-display text-[29vw] leading-none whitespace-nowrap lg:text-[12vw]">칼답왕</p>
             <Row label="서연">보통 38초 만에 답장</Row>
@@ -98,14 +98,36 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
           </div>
         </section>
 
-        <section id="export" aria-labelledby="export-title" style={toneStyle('lilac')} className={`${PLATE} py-12 lg:grid lg:grid-cols-[5fr_7fr] lg:gap-16 lg:py-24`}>
+        <section aria-labelledby="how" className={`tone-blue ${PLATE} py-12 lg:grid lg:grid-cols-[5fr_7fr] lg:gap-16 lg:py-24`}>
+          <div>
+            <h2 id="how" className="font-display text-[17vw] leading-[0.95] lg:text-[7.5vw]">
+              세 단계면
+              <br />
+              결산 끝
+            </h2>
+            <p className="mt-6 text-lg">Talk Wrapped는 메신저에서 내보낸 대화 파일로 톡방의 1년을 결산하는 웹 서비스입니다. 누가 가장 많이 말했는지, 언제 가장 시끄러웠는지, 올해의 단어가 무엇이었는지 한 장씩 넘겨 봅니다.</p>
+            <p className="mt-4 mb-6 text-lg">톡방 사람 모두에게 칭호를 하나씩 붙이고, 마지막에 결산 카드를 한 장 만듭니다. 카드는 이미지로 저장하고, 결과는 링크로 보낼 수 있습니다.</p>
+          </div>
+          <ol className="lg:self-end">
+            {['메신저에서 대화를 파일로 내보냅니다', '이 화면에서 그 파일을 고릅니다', '결산을 넘겨 보고 카드로 저장합니다'].map((step, i) => (
+              <li key={step} className="flex items-center gap-4 border-b-2 border-dotted border-fg py-3">
+                <span aria-hidden="true" className="w-10 shrink-0 font-display text-5xl leading-none">
+                  {i + 1}
+                </span>
+                <span className="text-lg font-bold">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section id="export" aria-labelledby="export-title" className={`tone-lilac ${PLATE} py-12 lg:grid lg:grid-cols-[5fr_7fr] lg:gap-16 lg:py-24`}>
           <div>
             <h2 id="export-title" className="font-display text-[17vw] leading-[0.95] lg:text-[7.5vw]">
               파일
               <br />
               꺼내는 법
             </h2>
-            <p className="mt-4 mb-6 text-lg">카카오톡에서 결산할 톡방을 열고 따라오세요.</p>
+            <p className="mt-4 mb-6 text-lg">결산할 톡방을 열고 따라오세요.</p>
           </div>
           <div>
             <ExportGuide />
@@ -115,7 +137,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
           </div>
         </section>
 
-        <section aria-labelledby="trust" style={toneStyle('night')} className={`${PLATE} py-12 lg:grid lg:grid-cols-[7fr_5fr] lg:gap-16 lg:py-24`}>
+        <section aria-labelledby="trust" className={`tone-night ${PLATE} py-12 lg:grid lg:grid-cols-[7fr_5fr] lg:gap-16 lg:py-24`}>
           <div className="relative">
             <h2 id="trust" className="text-lg font-bold lg:text-2xl">
               서버로 보낸 대화
@@ -126,7 +148,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
           <ul className="mt-8 text-lg lg:mt-0 lg:self-end">
             {[
               '분석은 이 브라우저 안에서만 합니다.',
-              '대화를 서버로 보내는 기능 자체가 없습니다. 서버는 방문과 기능 사용 횟수만 셉니다.',
+              '대화를 서버로 보내는 기능 자체가 없습니다. 서버는 방문, 분석 완료 같은 이벤트의 이름별 횟수만 셉니다.',
               '대화 파일을 읽는 코드는 어디로도 연결하지 못하고, 페이지도 다른 사이트로는 연결하지 못하게 브라우저에 막아 두었습니다. (CSP connect-src)',
               '페이지를 열어 둔 채 비행기 모드로 바꿔도 분석됩니다. 직접 해 보셔도 좋습니다.',
               '창을 닫으면 사라집니다.',
@@ -137,9 +159,25 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
             ))}
           </ul>
         </section>
+
+        <section aria-labelledby="faq" className={`tone-mint ${PLATE} py-12 lg:grid lg:grid-cols-[5fr_7fr] lg:gap-16 lg:py-24`}>
+          <h2 id="faq" className="mb-6 font-display text-[17vw] leading-[0.95] lg:text-[7.5vw]">
+            자주
+            <br />
+            묻는 질문
+          </h2>
+          <div className="lg:self-end">
+            {FAQ.map(({ q, a }) => (
+              <details key={q} className="border-b-2 border-dotted border-fg">
+                <summary className="min-h-12 cursor-pointer py-3 text-lg font-bold">{q}</summary>
+                <p className="pb-4">{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
       </main>
-      <footer style={toneStyle('night')} className={`${PLATE} pb-[max(2rem,env(safe-area-inset-bottom))] text-sm lg:flex lg:items-center lg:justify-between`}>
-        <p>카카오와 무관한 비공식 서비스입니다. 카카오톡은 주식회사 카카오의 상표입니다.</p>
+      <footer className={`tone-night ${PLATE} pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] text-sm lg:flex lg:items-center lg:justify-between`}>
+        <p>카카오와 무관한 비공식 서비스입니다.</p>
         <button type="button" onClick={() => privacy.current?.showModal()} className="min-h-12 shrink-0 font-bold underline underline-offset-4">
           개인정보 처리 안내
         </button>
