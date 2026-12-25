@@ -1,6 +1,6 @@
 // /stats 화면. 서버가 HTML과 SVG를 그리고 스크립트는 없다. 브라우저용 번들(src/)에서는 부르지 않는다.
 import type { ENDS } from '../src/events.ts'
-import { add, DEVICE_NAMES, ENOUGH, HOLD, num, over, percent, REASON_NAMES, recent, type Row, shift, SOURCE_NAMES, SPLIT_FROM, summary } from './summary.ts'
+import { add, compare, DEVICE_NAMES, ENOUGH, HOLD, num, over, percent, REASON_NAMES, recent, type Row, shift, SOURCE_NAMES, SPLIT_FROM, splitOf, summary, under } from './summary.ts'
 
 /** 고를 수 있는 기간(일). 없으면 전체 */
 export const PERIODS = [7, 30] as const
@@ -105,8 +105,8 @@ export function page(all: Row[], testDays: ReadonlySet<string>, without: boolean
     [['story_end'], ...Object.keys(END_NAMES).map((x) => [`story_end:${x}`]), ['analyze_done']].map((e) => `<td>${count(part, e)}</td>`).join('') +
     ratio(add(part, 'story_end:file'), add(part, 'analyze_done'))
   const days = [...new Set(rows.map((r) => r.day))]
-  const since = rows.filter((r) => r.day >= SPLIT_FROM)
-  const older = days.some((d) => d < SPLIT_FROM)
+  // 모든 숫자는 고른 기간 전체를 센다. 나눠 센 것만 since에서 세고 그 자리에 scope를 적는다
+  const { split: since, scope } = splitOf(rows)
   /** 지금 보기에서 하나만 바꾼 주소 */
   const link = (name: string, to: { format?: string; test?: boolean; days?: number | undefined }) => {
     const { format, test, days: d } = { test: without, days: period, ...to }
@@ -118,49 +118,43 @@ export function page(all: Row[], testDays: ReadonlySet<string>, without: boolean
   })
   const { callout, test, table } = summary(all, testDays, without, today, period)
 
-  // 증감은 두 기간이 온전히 기록되고, 테스트 날짜가 끼지 않고, 직전 값이 충분할 때만 적는다
   const first = all.reduce((min, r) => (r.day < min ? r.day : min), today)
-  const change = (events: string[], recorded: string) => {
-    const start = period && shift(today, 1 - 2 * period)
-    if (!start || recorded > start || [...testDays].some((d) => d >= start && d <= today)) return ''
-    const before = add(recent(all, shift(today, -period), period), ...events)
-    if (before < ENOUGH) return ''
-    const by = Math.round(((add(rows, ...events) - before) / before) * 100)
-    return `<dd class="note">${by > 0 ? '+' : by < 0 ? '−' : ''}${Math.abs(by)}% <small>직전 ${period}일 ${num(before)}</small></dd>`
+  const tile = (name: string, events: string[], splitOnly = false) => {
+    const range = splitOnly ? scope : ''
+    const change = period && compare(all, testDays, today, period, events, splitOnly)
+    const note = range ? `<small>${range}</small>` : change && !change.why ? `${change.text} <small>직전 ${period}일 ${num(change.before)}</small>` : ''
+    return `<div><dt>${name}</dt><dd><b>${count(splitOnly ? since : rows, events)}</b></dd>${note && `<dd class="note">${note}</dd>`}</div>`
   }
-  const tile = (name: string, part: Row[], events: string[], recorded = first) =>
-    `<div><dt>${name}</dt><dd><b>${count(part, events)}</b></dd>${part === since && older ? `<dd class="note"><small>${SPLIT_FROM}부터</small></dd>` : change(events, recorded)}</div>`
   const tiles = [
-    tile('방문', rows, ['visit']),
-    tile('분석 완료', rows, ['analyze_done']),
-    tile('내 파일 완주', since, ['story_end:file'], first > SPLIT_FROM ? first : SPLIT_FROM),
-    tile('저장·링크 만들기', rows, SHARED),
+    tile('방문', ['visit']),
+    tile('분석 완료', ['analyze_done']),
+    tile('내 파일 완주', ['story_end:file'], true),
+    tile('저장·링크 만들기', SHARED),
   ].join('\n')
 
-  // 단계마다 같은 기간을 봐야 견줄 수 있어서 모두 나눠 세기 시작한 날부터 센다
-  const [visit, done, cancel, failed] = ['visit', 'analyze_done', 'pick_cancel', 'analyze_fail'].map((e) => add(since, e)) as [number, number, number, number]
-  const tries = cancel + done + failed
-  const steps: [string, number, number?][] = [
-    ['방문', visit],
-    ['올리려던 시도', tries],
-    ['분석 완료', done, visit],
-    ['내 파일 완주', add(since, 'story_end:file'), done],
-    ['저장·링크 만들기', add(since, ...SHARED), done],
+  const done = add(rows, 'analyze_done')
+  const failed = add(rows, 'analyze_fail')
+  const cancel = add(since, 'pick_cancel')
+  const steps: { name: string; n: number; of?: number; range?: string; kind?: 'v' | 'a' }[] = [
+    { name: '방문', n: add(rows, 'visit'), kind: 'v' },
+    { name: '올리려던 시도', n: cancel + add(since, 'analyze_done', 'analyze_fail'), range: scope },
+    { name: '분석 완료', n: done, of: add(rows, 'visit'), kind: 'a' },
+    { name: '내 파일 완주', n: add(since, 'story_end:file'), of: add(since, 'analyze_done'), range: scope },
+    { name: '저장·링크 만들기', n: add(rows, ...SHARED), of: done },
   ]
-  const most = Math.max(...steps.map(([, n]) => n))
-  const split = (event: string, names: Record<string, string>) => Object.entries(names).map(([key, name]) => ({ key, name, n: add(since, `${event}:${key}`) }))
-  const cancels = split('pick_cancel', DEVICE_NAMES).map((x) => ({ ...x, of: add(since, `visit:${x.key}`) })).filter((x) => x.n || x.of)
+  const most = Math.max(...steps.map((x) => x.n))
+  const split = (part: Row[], event: string, names: Record<string, string>) => Object.entries(names).map(([key, name]) => ({ key, name, n: add(part, `${event}:${key}`) }))
+  const cancels = split(since, 'pick_cancel', DEVICE_NAMES).map((x) => ({ ...x, of: add(since, `visit:${x.key}`) })).filter((x) => x.n || x.of)
   const mostCancel = Math.max(...cancels.map((x) => x.n))
-  const reasons = split('analyze_fail', REASON_NAMES)
+  const reasons = split(rows, 'analyze_fail', REASON_NAMES)
   const mostReason = Math.max(...reasons.map((x) => x.n))
 
-  const sources = split('visit', SOURCE_NAMES).map((x) => ({ ...x, done: add(since, `analyze_done:${x.key}`) })).toSorted((a, b) => b.n - a.n || b.done - a.done)
+  const sources = split(since, 'visit', SOURCE_NAMES).map((x) => ({ ...x, done: add(since, `analyze_done:${x.key}`) })).toSorted((a, b) => b.n - a.n || b.done - a.done)
   const seen = sources.filter((x) => x.n || x.done)
   const silent = sources.filter((x) => !x.n && !x.done)
   const mostSource = Math.max(0, ...seen.flatMap((x) => [x.n, x.done]))
   const from = period && shift(today, 1 - period) > first ? shift(today, 1 - period) : first
   const start = shift(today, 1 - MAX_DAYS) > from ? shift(today, 1 - MAX_DAYS) : from
-  const splitNote = older ? `나눠 세기 시작한 ${SPLIT_FROM}부터의 숫자입니다. ` : ''
 
   return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Talk Wrapped 통계</title><link rel="stylesheet" href="?format=css">
 <main><header><h1>Talk Wrapped 통계</h1><nav aria-label="기간">${choices.join('')}</nav></header>
@@ -173,28 +167,28 @@ ${tiles.includes('직전') ? `<p class="note">증감은 직전 ${period}일과 �
 ${daily(rows, start, today, testDays, without)}
 <div class="pair"><section><h2>단계별 횟수</h2>
 <table><tr><th>단계</th><td></td><th>횟수</th><th>비율</th></tr>
-${steps.map(([name, n, of]) => `<tr><th>${name}</th>${bars(most, [name === '방문' ? 'v' : name === '분석 완료' ? 'a' : 'etc', n])}<td>${num(n)}</td>${of === undefined ? '<td></td>' : share(n, of)}</tr>`).join('\n')}</table>
-<p class="note">같은 사람을 따라간 퍼널이 아니라 단계마다 따로 센 횟수입니다. ${splitNote && `${splitNote}그래서 맨 위 숫자보다 작습니다. `}분석 완료는 방문으로, 그 아래 둘은 분석 완료로 나눴습니다. ‘올리려던 시도’는 선택 취소, 분석 완료, 분석 실패를 더한 것입니다. 저장·링크에는 샘플이나 받은 링크에서 한 것도 들어 있어 100%를 넘을 수 있습니다.</p></section>
+${steps.map(({ name, n, of, range = '', kind }) => `<tr><th>${name}${under(range)}</th>${bars(most, [kind ?? 'etc', n])}<td>${num(n)}</td>${of === undefined ? '<td></td>' : share(n, of)}</tr>`).join('\n')}</table>
+<p class="note">같은 사람을 따라간 퍼널이 아니라 단계마다 따로 센 횟수입니다. ${scope && `날짜가 적힌 줄은 나눠 세기 시작한 그날부터의 숫자라 다른 줄과 바로 견줄 수 없습니다. `}분석 완료는 방문으로, 그 아래 둘은 같은 기간의 분석 완료로 나눴습니다. ‘올리려던 시도’는 선택 취소, 분석 완료, 분석 실패를 더한 것입니다. 저장·링크에는 샘플이나 받은 링크에서 한 것도 들어 있어 100%를 넘을 수 있습니다.</p></section>
 <section><h2>막힘</h2>
-<table><tr><th>파일 고르기 취소</th><td></td><th>횟수</th><th>방문 대비</th></tr>
+<table><tr><th>파일 고르기 취소${under(scope)}</th><td></td><th>횟수</th><th>방문 대비</th></tr>
 ${cancels.map((x) => `<tr><th>${x.name}</th>${bars(mostCancel, ['etc', x.n])}<td>${num(x.n)}</td>${share(x.n, x.of)}</tr>`).join('\n')}
 <tr><th>합계</th><td></td><td>${num(cancel)}</td><td></td></tr></table>
 <table><tr><th>분석 실패 원인</th><td></td><th>횟수</th><th>실패 중</th></tr>
 ${reasons.map((x) => `<tr><th>${x.name}</th>${bars(mostReason, ['etc', x.n])}<td>${num(x.n)}</td>${share(x.n, failed)}</tr>`).join('\n')}
 <tr><th>합계</th><td></td><td>${num(failed)}</td><td></td></tr></table>
-<p class="note">${splitNote}취소한 뒤 다시 고른 것도 취소로 셉니다.</p></section></div>
-<h2>유입 경로</h2>
+<p class="note">취소한 뒤 다시 고른 것도 취소로 셉니다.</p></section></div>
+<h2>유입 경로${scope && ` <small>${scope}</small>`}</h2>
 ${seen.length ? `<table class="sources"><tr><th>경로</th><td></td><th>방문</th><th>분석 완료</th><th>방문 대비</th></tr>
 ${seen.map((x) => `<tr><th>${x.name}</th>${bars(mostSource, ['v', x.n], ['a', x.done])}<td>${num(x.n)}</td><td>${num(x.done)}</td>${share(x.done, x.n)}</tr>`).join('\n')}
 <tr><th>경로 없음</th><td></td><td>-</td><td>${count(since, ['analyze_done:from_none'])}</td><td>-</td></tr></table>` : '<p>고른 기간에 유입 경로 기록이 없습니다.</p>'}
-<p class="note">${splitNote}연한 막대는 방문, 진한 막대는 분석 완료입니다.</p>
+<p class="note">연한 막대는 방문, 진한 막대는 분석 완료입니다.</p>
 ${silent.length ? `<details><summary>방문과 분석이 0회인 경로 ${silent.length}개</summary><p>${silent.map((x) => x.name).join(', ')}</p></details>` : ''}
 <details><summary>‘경로 없음’과 채널별 비율 읽는 법</summary><p>‘경로 없음’은 공유 링크로 들어왔거나, 안내 페이지에서 돌아왔거나, 페이지를 다시 연 뒤의 분석입니다. 앱 안의 안내로 다른 브라우저에 옮겨 연 사람의 분석은 원래 경로에 들어갑니다. 앱 자체의 메뉴로 옮기면 ‘직접·알 수 없음’에 들어갑니다. 그래서 채널별 비율은 실제보다 조금 낮을 수 있습니다.</p></details>
 <h2>원래 숫자</h2>
 <details><summary>일별 표</summary><div class="scroll" tabindex="0" role="region" aria-label="일별 표"><table><tr><th>날짜</th>${COLUMNS.map(([name]) => `<th>${name}</th>`).join('')}</tr>
 ${days.map((d) => `<tr><th>${d}${testDays.has(d) ? '<br><small>테스트 포함</small>' : ''}</th>${cells(rows.filter((r) => r.day === d))}</tr>`).join('\n')}
 <tr><th>합계</th>${cells(rows)}</tr></table></div></details>
-<details><summary>완주 구분 표</summary><table><tr><th>날짜</th><th>완주</th>${Object.values(END_NAMES).map((name) => `<th>${name}</th>`).join('')}<th>분석</th><th>완주율</th></tr>
+<details><summary>완주 구분 표${scope && ` <small>${scope}</small>`}</summary><table><tr><th>날짜</th><th>완주</th>${Object.values(END_NAMES).map((name) => `<th>${name}</th>`).join('')}<th>분석</th><th>완주율</th></tr>
 ${days.filter((d) => d >= SPLIT_FROM).map((d) => `<tr><th>${d}</th>${ends(since.filter((r) => r.day === d))}</tr>`).join('\n')}
 <tr><th>합계</th>${ends(since)}</tr></table>
 <p class="note">나눠 세기 시작한 ${SPLIT_FROM}부터의 숫자입니다. 완주율은 내 파일 완주 ÷ 분석 완료입니다.</p></details>
