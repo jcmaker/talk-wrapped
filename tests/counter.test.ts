@@ -55,7 +55,7 @@ test('분석 실패는 고정된 원인 이름 넷으로만 센다', async () =>
   for (const code of codes) expect(await send(failed(code))).toBe(204)
   for (const bad of ['analyze_fail', 'analyze_fail unknown-format', 'analyze_fail 김민준.txt', 'analyze_fail format x']) expect(await send(bad), bad).toBe(400)
   expect(await total()).toEqual({ analyze_fail: 8, 'analyze_fail:format': 1, 'analyze_fail:file': 4, 'analyze_fail:limit': 2, 'analyze_fail:crash': 1 })
-  expect(await (await stats('')).text()).toContain('<li>분석 실패 <b>8</b></li>')
+  expect(await (await stats('')).text()).toContain('<tr><th>합계</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>8</td>')
 })
 
 test('방문은 유입 경로와 기기를 따로 세고, 구간 없는 예전 방문과 합계가 이어진다', async () => {
@@ -73,7 +73,7 @@ test('방문은 유입 경로와 기기를 따로 세고, 구간 없는 예전 �
   expect(t).toMatchObject({ visit: 40 + SOURCES.length * DEVICES.length + 1, story_end: 7, 'visit:from_geeknews': 4, 'visit:device_android': SOURCES.length, guide_open: 1, pick_cancel: 1, 'pick_cancel:device_iphone': 1 })
   expect(Object.keys(t).filter((k) => k.startsWith('visit:'))).toHaveLength(SOURCES.length + DEVICES.length) // 조합은 저장하지 않는다
   const html = await (await stats('')).text()
-  for (const has of ['<li>방문 <b>85</b></li>', '<li>안내 페이지 열람 <b>1</b></li>', '<li>파일 선택 취소 <b>1</b></li>', '<th>GeekNews</th><td>4</td><td>0</td><td>보류</td>', '<th>iPhone·iPad</th><td>11</td><td>1</td>']) expect(html).toContain(has)
+  for (const has of ['<dt>방문</dt><dd><b>85</b></dd>', '<tr><th>합계</th><td>85</td><td>0</td><td>1</td><td>1</td>', '<td>4</td><td>0</td><td><span class="hold">보류</span> <small>0 ÷ 4</small></td>', '<td>1</td><td><span class="hold">보류</span> <small>1 ÷ 11</small></td>']) expect(html).toContain(has)
   expect(await (await stats('?format=csv')).text()).toContain(',visit:from_threads,4')
   expect(await (await stats('?format=csv&days=7')).text()).toContain('2026-12-25,visit,40')
   vi.mocked(Date.now).mockReturnValue(Date.parse('2027-01-02T03:00:00Z'))
@@ -105,7 +105,7 @@ test('통계는 비밀번호가 있어야 보이고 표·JSON·CSV로 준다', a
   const bad = ['', 'Basic', `Basic ${btoa('any:wrong')}`, 'Bearer', 'Bearer x', `Weird ${btoa('any:secret')}`, `Basic ${btoa('secret')}`, 'Bearer secret x']
   expect(await Promise.all(bad.map(async (auth) => (await stats('', auth)).status))).toEqual(bad.map(() => 401))
   expect((await stats('', 'Bearer secret')).status).toBe(200)
-  expect(await (await stats('')).text()).toContain('<li>방문 <b>1</b></li>')
+  expect(await (await stats('')).text()).toContain('<dt>방문</dt><dd><b>1</b></dd>')
   expect(await (await stats('?format=csv')).text()).toMatch(/^day,event,count\n\d{4}-\d\d-\d\d,visit,1$/)
 })
 
@@ -171,8 +171,8 @@ test('통계 화면·CSV·JSON은 기본으로 전부 보여 주고, test=0이�
   const text = async (q: string) => (await stats(q)).text()
 
   const all = await text('')
-  expect(all).toContain('<li>방문 <b>1,234</b></li>')
-  expect(all).toContain('<li>카드·장 저장 <b>7</b></li>')
+  expect(all).toContain('<dt>방문</dt><dd><b>1,234</b></dd>')
+  expect(all).toContain('<dt>저장·링크 만들기</dt><dd><b>7</b></dd>')
   expect(all).toContain('<th>2026-12-25<br><small>테스트 포함</small></th><td>1,000</td>')
   expect(all).toContain('<th>2026-12-26</th><td>234</td>')
   expect(all).toMatch(/조회 시각 \d{4}-\d\d-\d\d \d\d:\d\d:\d\d \(KST\)/)
@@ -181,7 +181,7 @@ test('통계 화면·CSV·JSON은 기본으로 전부 보여 주고, test=0이�
   expect(JSON.parse(await text('?format=json')).total.visit).toBe(1234)
 
   const without = await text('?test=0')
-  expect(without).toContain('<li>방문 <b>234</b></li>')
+  expect(without).toContain('<dt>방문</dt><dd><b>234</b></dd>')
   expect(without).toContain('테스트 날짜(2026-12-25)를 뺀 숫자')
   expect(without).toContain('?format=csv&amp;test=0')
   expect(await text('?format=csv&test=0')).not.toContain('2026-12-25')
