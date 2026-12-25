@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { detectInApp, guessDevice, kakaoExternalUrl } from '../src/landing/inApp.ts'
+import { GUIDES } from '../src/landing/guides.ts'
+import { detectInApp, fileHelpHref, guessDevice, kakaoExternalUrl } from '../src/landing/inApp.ts'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)'
 const ANDROID = 'Mozilla/5.0 (Linux; Android 15; SM-S931N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36'
@@ -39,4 +40,12 @@ test.each([
   [WINDOWS, 10, 'windows'],
 ])('기기 추정: %s (터치 %i)', (ua, touch, device) => {
   expect(guessDevice(ua, touch)).toBe(device)
+})
+
+test('파일 찾기 도움말은 휴대폰이면 그 기기의 도움말로, PC면 순서로 보낸다', () => {
+  expect(GUIDES.map((g) => fileHelpHref(g.id))).toEqual(['/guide#android-find', '/guide#iphone-find', '/guide#windows', '/guide#mac'])
+})
+
+test('홈에도 나오는 안내에는 메신저 이름이 없다(docs/adr/0017)', () => {
+  expect(JSON.stringify(GUIDES)).not.toMatch(/카카오톡|카톡|kakaotalk/i)
 })

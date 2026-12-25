@@ -443,3 +443,10 @@ describe('성능', () => {
     expect(performance.now() - t0).toBeLessThan(3000)
   })
 })
+
+test('Android "모든 메시지" 저장의 긴 해시 파일 이름도 사진·동영상으로 센다', () => {
+  const hash = '7d0e69a37543471613a8c19d28694aad3b93c2d1623608e60f420fd8a95bc4fb'
+  const text = `단톡 님과 카카오톡 대화\n저장한 날짜 : 2026년 10월 6일 오후 4:29\n\n2026년 10월 6일 오후 4:00, 서연 : ${hash}.jpg\n2026년 10월 6일 오후 4:01, 지호 : ${hash}.mp4\n`
+  const chat = parseFiles([{ name: 'KakaoTalkChats.txt', bytes: new TextEncoder().encode(text) }])
+  expect(chat.messages.map((m) => m.kind)).toEqual(['photo', 'video'])
+})

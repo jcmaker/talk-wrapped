@@ -21,6 +21,30 @@ test('홈에서 내보내기 안내로 갔다가 돌아온다. 정책 위반도 
   expect(errors).toEqual([])
 })
 
+test('파일이 안 보이면 지금 기기의 도움말로 가고, 틀렸으면 다른 기기로 옮긴다', async ({ page }, info) => {
+  const phone = { mobile: 'android', iphone: 'iphone' }[info.project.name]
+  const target = phone ? `${phone}-find` : 'windows'
+  await page.goto('/')
+  // 첫 화면의 버튼 근처와 내보내기 안내
+  await expect(page.getByRole('link', { name: '파일이 안 보이나요?' })).toHaveCount(2)
+  if (phone) await expect(page.getByRole('link', { name: '파일이 안 보이나요?' }).first()).toBeInViewport({ ratio: 1 })
+  // 탭을 바꾸면 안내의 링크도 그 기기로 간다
+  await page.getByRole('tab', { name: 'iPhone' }).click()
+  await expect(page.getByRole('link', { name: '파일이 안 보이나요?' }).last()).toHaveAttribute('href', '/guide#iphone-find')
+
+  await page.locator('input[type=file]').first().setInputFiles('tests/fixtures/not-a-chat.txt')
+  await expect(page.getByRole('heading', { name: '대화 파일이 아닌 것 같아요' })).toBeVisible()
+  const link = page.getByRole('link', { name: '파일이 안 보이나요?' }).first()
+  // 데스크톱은 테스트를 돌리는 컴퓨터에 따라 Windows나 Mac이다
+  if (phone) await expect(link).toHaveAttribute('href', `/guide#${target}`)
+  await link.click()
+  if (!phone) return expect(page).toHaveURL(/\/guide#(windows|mac)$/)
+  await expect(page.getByRole('heading', { name: '파일이 안 보이나요?' }).nth(phone === 'android' ? 0 : 1)).toBeInViewport()
+  const other = phone === 'android' ? 'iphone' : 'android'
+  await page.locator(`#${target}`).getByRole('link', { name: '도움말 보기' }).click()
+  await expect(page).toHaveURL(new RegExp(`#${other}-find$`))
+})
+
 test('자바스크립트가 없어도 홈 본문이 보이고, 켰을 때와 글이 같다', async ({ page, browser, baseURL }) => {
   const read = (p: Page) => p.locator('#root main').evaluate((el) => el.textContent)
   await page.goto('/')

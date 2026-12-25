@@ -26,3 +26,9 @@ export function guessDevice(ua: string, maxTouchPoints: number): Device {
   if (/Macintosh/.test(ua)) return maxTouchPoints > 1 ? 'iphone' : 'mac'
   return 'windows'
 }
+
+export const FILE_HELP = '파일이 안 보이나요?'
+/** 안내 페이지에서 그 기기의 "파일이 안 보이나요?" 위치. PC는 저장할 때 위치를 고르므로 순서로 보낸다 */
+export const fileHelpHref = (device: Device) => `/guide#${device}${device === 'android' || device === 'iphone' ? '-find' : ''}`
+/** 지금 접속한 기기 */
+export const thisDevice = () => guessDevice(navigator.userAgent, navigator.maxTouchPoints)

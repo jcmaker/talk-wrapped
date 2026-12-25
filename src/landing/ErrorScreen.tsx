@@ -6,7 +6,7 @@ import { Stamp } from '../ui/Stamp.tsx'
 import { toneStyle } from '../ui/tones.ts'
 import { ExportGuide } from './ExportGuide.tsx'
 import { InAppNotice } from './InAppNotice.tsx'
-import { detectInApp } from './inApp.ts'
+import { detectInApp, FILE_HELP, fileHelpHref, thisDevice } from './inApp.ts'
 import { useFilePicker } from './useFilePicker.tsx'
 
 export interface ErrorScreenProps {
@@ -119,6 +119,9 @@ function Repick({ onFiles, onHome }: Omit<ErrorScreenProps, 'code'>) {
       <Button className="min-h-14 text-lg" onClick={open}>
         다시 고르기
       </Button>
+      <a href={fileHelpHref(thisDevice())} className="inline-flex min-h-12 items-center justify-self-start font-bold underline underline-offset-4">
+        {FILE_HELP}
+      </a>
       <Button look="line" onClick={onHome}>
         처음으로
       </Button>
