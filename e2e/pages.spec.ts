@@ -102,6 +102,7 @@ test('iPhone에서는 파일 화면을 열기 전에 묻고, 고르지 않고 �
   await chooser.setFiles({ name: 'a.zip', mimeType: 'application/zip', buffer: Buffer.from('504b0506'.padEnd(44, '0'), 'hex') })
   await expect(page.getByRole('heading', { name: '압축 파일을 못 열었어요' })).toBeVisible()
   await expect(page.getByText('풀지 말고 그대로 골라 주세요')).toBeVisible()
+  await page.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished))) // 도장이 나타나는 중에 재면 대비가 모자라게 나온다
   await axe(page)
   await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '다시 고르기' }).click()])
   await page.locator('input[type=file]').dispatchEvent('cancel', { bubbles: true })
