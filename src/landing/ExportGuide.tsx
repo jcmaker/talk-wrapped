@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { StepText } from '../ui/icons.tsx'
 import { GUIDES } from './guides.ts'
 import { guessDevice } from './inApp.ts'
 
@@ -49,7 +50,7 @@ export function ExportGuide() {
                 <span aria-hidden="true" className="w-10 shrink-0 font-display text-5xl leading-none">
                   {i + 1}
                 </span>
-                <span className="text-lg font-bold">{step}</span>
+                <span className="text-lg font-bold"><StepText>{step}</StepText></span>
               </li>
             ))}
           </ol>

@@ -33,6 +33,17 @@ test('자바스크립트가 없어도 홈 본문이 보이고, 켰을 때와 글
   await context.close()
 })
 
+test('안내의 톱니바퀴는 아이콘이고 이름으로 읽힌다', async ({ page }) => {
+  for (const path of ['/', '/guide']) {
+    await page.goto(path)
+    // Android와 iPhone. 홈에서는 고르지 않은 탭이 숨어 있다
+    const steps = page.getByRole('listitem', { includeHidden: true }).filter({ hasText: '→ 설정' })
+    await expect(steps).toHaveCount(2)
+    await expect(steps.getByRole('img', { name: '톱니바퀴', includeHidden: true })).toHaveCount(2)
+    await expect(page.locator('body')).not.toContainText('(톱니바퀴)')
+  }
+})
+
 test('구조화 데이터 블록은 CSP에 막히지 않고, FAQ는 화면과 같다', async ({ page }) => {
   await page.addInitScript(() => {
     const w = window as unknown as { broken: string[] }
@@ -69,9 +80,9 @@ test('저장소 링크는 고정된 주소이고, 공유받은 결산의 주소�
     await popup.close()
   }
   await tryLink('코드로 직접 확인할 수 있습니다.')
-  await tryLink('소스 코드')
+  await tryLink('GitHub에서 소스 코드 보기')
   await page.goto('/guide')
-  await tryLink('소스 코드')
+  await tryLink('GitHub에서 소스 코드 보기')
   expect(sent.length).toBeGreaterThanOrEqual(3)
   for (const request of sent) {
     expect(request.url).toBe(REPO)

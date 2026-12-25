@@ -1,3 +1,4 @@
+import { GitHubMark, StepText } from '../ui/icons.tsx'
 import { SourceLink } from '../ui/SourceLink.tsx'
 import { SOURCE_NOTE } from './faq.ts'
 import { GUIDES } from './guides.ts'
@@ -50,7 +51,7 @@ export function GuidePage() {
                     <span aria-hidden="true" className="w-10 shrink-0 font-display text-5xl leading-none">
                       {n + 1}
                     </span>
-                    <span className="text-lg font-bold">{step}</span>
+                    <span className="text-lg font-bold"><StepText>{step}</StepText></span>
                   </li>
                 ))}
               </ol>
@@ -96,7 +97,9 @@ export function GuidePage() {
       </main>
       <footer className={`tone-night ${PLATE} pb-[max(2rem,env(safe-area-inset-bottom))] text-sm`}>
         <p>카카오와 무관한 비공식 서비스입니다. 카카오톡은 주식회사 카카오의 상표입니다.</p>
-        <SourceLink className="inline-flex min-h-12 items-center font-bold">소스 코드</SourceLink>
+        <SourceLink className="-ml-3 inline-flex size-12 items-center justify-center">
+          <GitHubMark />
+        </SourceLink>
       </footer>
     </>
   )
