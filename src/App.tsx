@@ -9,6 +9,7 @@ import { YearPicker } from './landing/YearPicker.tsx'
 import { anonymize } from './share/anonymize.ts'
 import { readShareLink } from './share/link.ts'
 import { toneStyle } from './ui/tones.ts'
+import { visit } from './visit.ts'
 
 const loadStory = () => Promise.all([import('./story/Story.tsx'), import('./story/deck.ts')])
 const loadResult = () => import('./card/Result.tsx')
@@ -156,12 +157,12 @@ function Main() {
     }
   }, [getWorker, reset])
 
-  // 페이지를 한 번 여는 동안 랜딩은 한 번만 센다
+  // 페이지를 한 번 여는 동안 랜딩은 한 번만 센다. 공유 링크로 들어온 사람은 link_open이 세므로 유입 경로를 붙이지 않는다
   useEffect(() => {
     if (view.at !== 'landing' || visited.current) return
     visited.current = true
-    track('visit')
-  }, [view.at])
+    track(initial.view.at === 'landing' ? visit() : 'visit')
+  }, [view.at, initial])
   useEffect(() => {
     if (loaded?.source === 'link') track('link_open')
   }, [loaded])

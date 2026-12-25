@@ -35,19 +35,20 @@ const FAQ = [
   ['사진과 동영상도 필요한가요?', '필요 없습니다. 사진과 동영상은 개수만 셉니다. Android에서 저장하면 사진이 함께 나오지만 .txt 하나만 고르면 됩니다.'],
   ['‘채팅방 저장소’를 골라야 하나요?', '아니요. 그건 톡클라우드를 구독해야 쓸 수 있는 저장 기능입니다. 텍스트 파일로 내보내면 됩니다.'],
   ['카카오톡 안에서 이 사이트를 열었는데 파일이 안 골라져요.', '첫 화면 위쪽의 ‘다른 브라우저로 열기’를 눌러 주세요. Chrome이나 Safari에서 talkwrapped.com을 직접 열어도 됩니다.'],
-  ['내보낸 파일이 서버로 올라가나요?', '아니요. 파일은 브라우저 안에서만 읽습니다. 서버는 방문이나 분석 완료 같은 이벤트의 이름별 횟수만 셉니다.'],
+  ['내보낸 파일이 서버로 올라가나요?', '아니요. 파일은 브라우저 안에서만 읽습니다. 서버는 방문이나 분석 완료 같은 정해진 이름의 횟수만 셉니다.'],
 ] as const
 
 const PLATE = 'bg-bg px-5 text-fg lg:px-12'
 const CTA = 'inline-flex min-h-14 w-full items-center justify-center bg-accent px-5 py-3 text-lg font-bold text-on-accent sm:w-auto'
 
-/** 내보내기 안내 페이지(/guide). 빌드 때 HTML로만 그린다. 브라우저에서는 스크립트가 돌지 않는다 */
+/** 내보내기 안내 페이지(/guide). 빌드 때 HTML로만 그린다. 브라우저에서는 열린 횟수를 세는 스크립트(src/guide.ts)만 돈다.
+ * 첫 화면으로 가는 링크는 같은 출처에만 Referer를 준다. 없으면 안내에서 온 사람이 직접 방문으로 세어진다 */
 export function GuidePage() {
   return (
     <>
       <header className={`tone-blue ${PLATE} pt-4 pb-10 lg:pt-8 lg:pb-16`}>
         <p className="flex items-center justify-between gap-4 text-sm font-bold">
-          <a href="/" className="inline-flex min-h-12 items-center underline underline-offset-4">
+          <a href="/" referrerPolicy="same-origin" className="inline-flex min-h-12 items-center underline underline-offset-4">
             Talk Wrapped 첫 화면
           </a>
           <span>카카오와 무관한 비공식 서비스</span>
@@ -90,7 +91,7 @@ export function GuidePage() {
         <section className={`tone-blue ${PLATE} py-10 lg:py-16`}>
           <h2 className="font-display text-5xl leading-none lg:text-7xl">파일을 꺼냈다면</h2>
           <p className="my-5 text-lg">첫 화면에서 파일을 고르면 바로 결산합니다. 앱 버전에 따라 메뉴 이름이 조금 다를 수 있습니다.</p>
-          <a href="/" className={CTA}>
+          <a href="/" referrerPolicy="same-origin" className={CTA}>
             결산하러 가기
           </a>
         </section>

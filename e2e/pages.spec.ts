@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright'
-import { expect, type Page, test } from './test.ts'
+import { deviceName, expect, type Page, test } from './test.ts'
 
 const IN_APP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 385.0.0.30.76'
 const axe = async (page: Page) =>
@@ -138,7 +138,72 @@ test('분석에 실패하면 고정된 원인 이름만 보낸다', async ({ pag
   await page.goto('/')
   await page.locator('input[type=file]').first().setInputFiles('tests/fixtures/not-a-chat.txt')
   await expect(page.getByRole('heading', { name: '대화 파일이 아닌 것 같아요' })).toBeVisible()
-  await expect.poll(() => events).toEqual(['visit', 'analyze_fail format'])
+  await expect.poll(() => events).toEqual([`visit from_direct ${deviceName()}`, 'analyze_fail format'])
+})
+
+test('유입 경로·기기·안내 열람·선택 취소는 고정된 이름으로만 나가고, 앞 페이지 주소와 User-Agent는 실리지 않는다', async ({ page, context, browserName, baseURL }) => {
+  const bodies: string[] = []
+  const referers: (string | undefined)[] = []
+  await context.route('**/e', (route) => {
+    bodies.push(route.request().postData() ?? '')
+    referers.push(route.request().headers().referer)
+    return route.fulfill({ status: 204 })
+  })
+  // 주소를 통째로 넘기는 앞 페이지. 배포된 주소를 검사할 때도 남의 서버로는 가지 않는다
+  await context.route('https://news.hada.io/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: `<meta name="referrer" content="unsafe-url"><a href="${baseURL}/">go</a>` }))
+  await page.goto('https://news.hada.io/secret-path?q=secret-query')
+  await page.getByRole('link', { name: 'go' }).click()
+  const button = page.getByRole('button', { name: '대화 파일 고르기' })
+  await expect(button).toBeVisible()
+  // 화면은 앞 페이지를 알고 있지만(WebKit은 출처까지만 준다)
+  expect(await page.evaluate(() => document.referrer)).toContain(browserName === 'chromium' ? 'secret-query' : 'https://news.hada.io/')
+  const visit = `visit from_geeknews ${deviceName()}`
+  await expect.poll(() => bodies).toEqual([visit]) // 보내는 것은 이름뿐이다
+
+  // 파일 선택 창을 그냥 닫는다. Chromium은 진짜 취소를, 나머지는 브라우저가 내는 것과 같은 이벤트를 쓴다
+  if (browserName === 'chromium') {
+    const cdp = await context.newCDPSession(page)
+    await cdp.send('Page.setInterceptFileChooserDialog', { enabled: true, cancel: true })
+    await button.click()
+  } else await page.locator('input[type=file]').first().dispatchEvent('cancel', { bubbles: true })
+  const cancel = `pick_cancel ${deviceName()}`
+  await expect.poll(() => bodies).toEqual([visit, cancel])
+
+  await page.getByRole('link', { name: '모든 기기 안내와 자주 묻는 질문' }).click()
+  await expect.poll(() => bodies).toEqual([visit, cancel, 'guide_open'])
+  await page.getByRole('link', { name: '결산하러 가기' }).click()
+  await expect.poll(() => bodies).toEqual([visit, cancel, 'guide_open', 'visit']) // 안내에서 온 것은 유입이 아니다
+  expect(referers).toEqual([undefined, undefined, undefined, undefined])
+  const ua = await page.evaluate(() => navigator.userAgent)
+  expect(ua.split(/[ ;()]+/).filter((part) => part.length > 3 && bodies.join('\n').includes(part))).toEqual([])
+  expect(bodies.join()).not.toMatch(/secret|hada|https?:/)
+})
+
+test('추적 거부를 켜면 안내 열람과 선택 취소도 세지 않고, 공유 링크로 들어온 방문에는 유입 경로가 없다', async ({ browser, baseURL }) => {
+  const open = async (optOut: boolean) => {
+    const context = await browser.newContext({ baseURL })
+    const bodies: string[] = []
+    await context.route('**/e', (route) => {
+      bodies.push(route.request().postData() ?? '')
+      return route.fulfill({ status: 204 })
+    })
+    if (optOut) await context.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }))
+    return { context, bodies, page: await context.newPage() }
+  }
+  const off = await open(true)
+  await off.page.goto('/')
+  await off.page.locator('input[type=file]').first().dispatchEvent('cancel', { bubbles: true })
+  await off.page.goto('/guide')
+  await off.page.waitForLoadState('networkidle')
+  expect(off.bodies).toEqual([])
+  await off.context.close()
+
+  const link = await open(false)
+  await link.page.goto('/#r=1.AAAAinvalid')
+  await link.page.getByRole('button', { name: '처음으로' }).click()
+  await expect.poll(() => link.bodies).toEqual(['visit'])
+  await link.context.close()
 })
 
 test('다른 앱 안에서도 저장이 막힐 수 있음을 알리고, 장 저장은 길게 누르기로 안내한다', async ({ browser, baseURL }) => {

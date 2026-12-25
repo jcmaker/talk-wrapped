@@ -4,14 +4,20 @@ import type { ChatInfo, ExportFormat, ParseErrorCode } from './core/types.ts'
  * 세는 것의 전부. 서버(server/counter.ts)는 이 목록에 있는 문자열만 받고 나머지는 버린다.
  * 정확한 수치·이름·방 제목·단어·파일명은 어떤 형태로도 넣지 않는다.
  */
-export const EVENTS = ['visit', 'sample_start', 'analyze_done', 'analyze_fail', 'story_end', 'card_save', 'slide_save', 'link_create', 'link_open'] as const
+export const EVENTS = ['visit', 'sample_start', 'analyze_done', 'analyze_fail', 'story_end', 'card_save', 'slide_save', 'link_create', 'link_open', 'guide_open', 'pick_cancel'] as const
+/** 첫 화면에 어디서 왔는지. 가르는 법은 src/visit.ts. 앞 페이지의 주소나 User-Agent는 보내지 않는다 */
+export const SOURCES = ['from_direct', 'from_messenger', 'from_instagram', 'from_threads', 'from_search', 'from_blog', 'from_geeknews', 'from_disquiet', 'from_other'] as const
+/** 첫 화면을 연 기기와 파일 선택을 취소한 기기 */
+export const DEVICES = ['device_android', 'device_iphone', 'device_pc', 'device_other'] as const
 export const FORMATS = ['mac', 'windows', 'android', 'ios'] as const
 export const PEOPLE = ['people_2', 'people_3-9', 'people_10+'] as const
 export const MESSAGES = ['messages_under_1000', 'messages_1000-9999', 'messages_10000-99999', 'messages_100000+'] as const
 /** 분석이 끝나지 못한 까닭: 모르는 형식, 비었거나 섞인 파일, 크기·시간 초과, 예외 */
 export const REASONS = ['format', 'file', 'limit', 'crash'] as const
 
-type Plain = Exclude<(typeof EVENTS)[number], 'analyze_done' | 'analyze_fail'>
+type Plain = Exclude<(typeof EVENTS)[number], 'analyze_done' | 'analyze_fail' | 'pick_cancel'>
+export type Visit = 'visit' | `visit ${(typeof SOURCES)[number]} ${(typeof DEVICES)[number]}`
+export type Cancelled = `pick_cancel ${(typeof DEVICES)[number]}`
 type Failed = `analyze_fail ${(typeof REASONS)[number]}`
 type Analyzed = `analyze_done ${(typeof FORMATS)[number]} ${(typeof PEOPLE)[number]} ${(typeof MESSAGES)[number]}`
 
@@ -35,7 +41,7 @@ export const analyzed = ({ format, users, total }: Pick<ChatInfo, 'format' | 'us
   `analyze_done ${FORMAT[format]} ${PEOPLE[users < 3 ? 0 : users < 10 ? 1 : 2]} ${MESSAGES[total < 1000 ? 0 : total < 10_000 ? 1 : total < 100_000 ? 2 : 3]}`
 
 /** 횟수 하나를 보낸다. 실패해도 다시 보내지 않고 아무것도 알리지 않는다. 추적 거부(DNT·GPC)를 켠 사람은 세지 않는다 */
-export function track(event: Plain | Analyzed | Failed) {
+export function track(event: Plain | Visit | Cancelled | Analyzed | Failed) {
   try {
     if (navigator.doNotTrack === '1' || (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl) return
     navigator.sendBeacon('/e', event)

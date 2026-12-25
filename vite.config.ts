@@ -42,10 +42,10 @@ export default defineConfig({
       },
     },
     {
-      // 스크립트가 준비되기 전에는 그리지 않는다. 공유 링크를 연 사람에게 첫 화면이 먼저 번쩍이지 않고, 앱 안 안내가 끼어들며 화면이 밀리지도 않는다
+      // 스크립트가 준비되기 전에는 그리지 않는다. 공유 링크를 연 사람에게 첫 화면이 먼저 번쩍이지 않고, 앱 안 안내가 끼어들며 화면이 밀리지도 않는다. 안내 페이지는 횟수만 세므로 기다리지 않는다
       name: 'render-with-script',
       apply: 'build',
-      transformIndexHtml: { order: 'post', handler: (html) => html.replace('<script type="module"', '<script type="module" blocking="render"') },
+      transformIndexHtml: { order: 'post', handler: (html, { path }) => (path === '/index.html' ? html.replace('<script type="module"', '<script type="module" blocking="render"') : html) },
     },
     {
       // preview(e2e)에서도 실제 카운터가 받는다. 저장은 메모리에만
