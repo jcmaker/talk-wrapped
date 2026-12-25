@@ -1,125 +1,108 @@
-# Talk Wrapped — 우리 톡방 연말결산
+<a href="https://talkwrapped.com"><img src="design/readme/assets/hero.png" alt="Talk Wrapped. 우리 톡방의 결산 나왔습니다. 톡방 대화 파일 하나로 보는 한 해, 대화는 브라우저 밖으로 안 나갑니다" width="100%"></a>
 
-메신저 "대화 내보내기" 파일을 올리면 그 톡방의 1년을 스토리로 돌려보고 카드로 저장하는 웹 서비스. 정적 페이지에 이벤트 횟수만 세는 작은 서버가 붙어 있다.
-카카오와 무관한 비공식 서비스다.
+# Talk Wrapped
 
-결정과 그 이유는 [docs/adr](docs/adr/README.md)에 있다.
+카카오톡 대화 파일을 올리면 톡방의 1년을 스토리와 카드로 보여 주는 웹 서비스입니다. 파일은 브라우저 안에서만 읽고, 대화는 서버로 보내지 않습니다.
 
-## 원칙
+**[talkwrapped.com](https://talkwrapped.com)** · 파일이 없어도 샘플로 볼 수 있습니다 · [![ci](https://github.com/jcmaker/talk-wrapped/actions/workflows/ci.yml/badge.svg)](https://github.com/jcmaker/talk-wrapped/actions/workflows/ci.yml)
 
-- **대화는 브라우저 밖으로 나가지 않는다.** 파싱과 집계는 Web Worker에서 한다. 서버로는 같은 출처의 `/e`에 **정해진 이벤트 이름만** 보내고, 대화에서 나온 값은 어떤 것도 보내지 않는다. LLM과 외부 분석 도구는 쓰지 않는다. CSP가 다른 출처로의 연결을 막고(`connect-src 'self'`), 원문을 쥔 Worker는 같은 출처로도 연결하지 못한다(`connect-src 'none'`). e2e가 업로드 전후 모든 요청의 주소·헤더·본문을 검사한다.
-- **대화 글자는 통짜 글꼴 두 개로만 그린다**(`src/fonts.ts`). 랜딩이 쓰는 잘게 쪼갠 글꼴은 글자에 따라 다른 파일을 부르므로, 요청 목록만 봐도 대화에 쓴 글자를 짐작할 수 있다. 통짜 글꼴(약 2.35MB)은 랜딩이 다 뜬 뒤에 미리 받는다. 느린 회선에서는 최대 4초 기다렸다가 기기 글꼴로 먼저 보여 주고 받는 대로 바꾼다.
-- 결산이 만들어지면 원문을 쥔 Worker를 바로 끝낸다. 남는 원문은 화면에 보여 줄 "가장 긴 메시지"의 앞부분뿐이고, 이름 가리기를 켜면 그것도 지운다.
-- 공유 링크는 **집계 결과만** 주소의 `#` 뒤에 담는다. `#` 뒤는 서버로 전송되지 않는다. 원문 인용은 담지 않는다. 카카오톡 인앱 브라우저의 "다른 브라우저로 열기"는 사이트 주소만 넘기고, 결과를 가져가려면 링크 확인창을 거친다.
-- **이름 가리기는 허용 목록으로 막는다.** 단어는 `src/share/plainWords.ts`에 있는 흔한 말만 남긴다. 이름을 골라 지우는 방식은 모르는 이름을 놓친다.
-- 저장·공유하는 이미지에는 대화 원문을 넣지 않는다. 화면의 "가장 긴 메시지"만 원문 앞부분을 보여 준다.
-- 파일만으로 확정할 수 없는 줄은 조용히 넘기지 않는다. 파서가 `notes`에 세어 결산 전에 알린다.
-- 파일과 링크는 남이 만든 것일 수 있다. 보이지 않는 글자·방향 제어 문자는 양쪽에서 같은 규칙(`src/core/text.ts`)으로 지우고, 분석이 90초를 넘기면 멈추고 알린다. 링크의 숫자와 단어는 지어낼 수 있으므로 첫 장에 그렇게 적는다.
-- 실제 대화 파일은 커밋하지 않는다. `tests/fixtures`는 전부 합성 데이터다.
+> **English.** Talk Wrapped turns a KakaoTalk chat export into a year-in-review story. The chat is parsed in a Web Worker and never sent to a server; CSP and end-to-end tests enforce this. The server only gets fixed event names, plus the file format and coarse people and message ranges when an analysis finishes. Claude agents built it in parallel, and models from two other vendors reviewed it three times (GPT family once, Gemini family twice). Built by [jcmaker](https://github.com/jcmaker), Full-stack & Applied AI Engineer.
 
-## 개발
+<table>
+  <tr>
+    <td width="36%"><img src="design/readme/assets/story.gif" alt="샘플 톡방의 결산 스토리가 한 장씩 넘어가는 화면" width="100%"></td>
+    <td>
+      <h3>무엇을 만들었나</h3>
+      <p>수다왕, 가장 불탄 날, 올해의 단어, 단짝, 전원 칭호까지 넘겨 보는 스토리. 끝나면 인스타 스토리 크기의 카드가 나오고, 로그인 없이 링크로 보낼 수 있습니다.</p>
+      <h3>무엇이 어려웠나</h3>
+      <p>대화를 받지 않으면서 결과를 공유하고 사용량을 세는 일. 본문을 안 보내도 <a href="#1-글꼴-요청이-대화를-흘리고-있었다">글꼴 요청이 대화를 흘린다</a>는 것도 만들고 나서 알았습니다.</p>
+      <h3>어떻게 만들었나</h3>
+      <p>AI 에이전트들이 나눠 구현하고, 다른 회사의 모델 둘이 <a href="#리뷰-세-번">세 번 리뷰</a>했습니다. 결정은 <a href="docs/adr/README.md">결정 기록(ADR)</a>에 남겼습니다.</p>
+      <sub>화면의 톡방과 이름은 지어낸 샘플입니다.</sub>
+    </td>
+  </tr>
+</table>
+
+## 대화가 안 나간다는 것을 직접 확인하기
+
+<img src="design/readme/assets/privacy.png" alt="브라우저 안에서 대화 파일을 Web Worker가 집계해 결산을 만든다. 서버 카운터로는 정해진 이벤트 이름과 파일 형식, 인원·메시지 수 구간만 가고, 다른 출처로의 연결은 CSP가 막는다" width="640">
+
+**브라우저에서.** 개발자 도구의 Network 탭을 열고 파일을 올려 보세요. 첫 화면이 다 뜬 뒤라면 `/e`로 가는 요청만 생깁니다. Payload에 적힌 것이 보내는 내용의 전부입니다. 다 뜬 뒤 네트워크를 Offline으로 바꿔도 끝까지 볼 수 있습니다.
+
+**코드에서.**
+
+| 주장 | 볼 곳 |
+|---|---|
+| 다른 출처로 못 보낸다. 원문을 읽는 Worker는 같은 출처로도 못 보낸다 | [`Caddyfile`](Caddyfile)의 `connect-src` |
+| 정해진 이벤트 이름만 보낸다. 분석을 마쳤을 때는 파일 형식과 인원·메시지 수 구간이 붙는다 | [`src/events.ts`](src/events.ts) |
+| 서버는 목록에 없는 값을 버리고 하루 합계만 저장한다 | [`server/counter.ts`](server/counter.ts) |
+| 위의 것을 CI가 매번 검사한다 | [`e2e/app.spec.ts`](e2e/app.spec.ts), [`e2e/privacy.spec.ts`](e2e/privacy.spec.ts) |
+
+대화 내용, 이름, 단어, 정확한 수는 보내지 않습니다. IP, User-Agent, 쿠키는 저장하지 않습니다. 다만 Railway와 Cloudflare의 접속 기록은 이 코드로 끌 수 없습니다.
+
+## 판단
+
+### 1. 글꼴 요청이 대화를 흘리고 있었다
+
+한글 웹 글꼴은 보통 수십 조각으로 나눠 두고 화면에 나온 글자의 조각만 받습니다. 그래서 어떤 조각을 받았는지 보면 대화에 쓴 글자를 짐작할 수 있습니다. 대화 글자는 나누지 않은 글꼴 두 개로만 그리도록 바꿨고, 첫 방문에 받는 글꼴이 약 0.5MB에서 2.8MB로 느는 것을 감수했습니다. 글자가 전혀 다른 두 대화의 요청 목록이 같은지 테스트가 비교합니다. [ADR 0013](docs/adr/0013-보안-리뷰-대응.md)
+
+### 2. 나머지 셋
+
+| 결정 | 버린 것 | 감수한 것 |
+|---|---|---|
+| 이름 가리기는 흔한 말만 남긴다 [0009](docs/adr/0009-독립-리뷰-이후-프라이버시-강화.md) | 아는 이름을 찾아 지우기. 잘못 읽은 이름을 놓친다 | 그 톡방만의 말도 사라진다 |
+| 공유 결과를 주소의 `#` 뒤에 담는다 [0005](docs/adr/0005-로그인-없는-결과-공유-링크.md) | 서버에 저장하고 짧은 링크 만들기 | 미리보기 이미지가 모두 같고, 링크를 회수할 수 없다 |
+| 이벤트 횟수만 직접 센다 [0010](docs/adr/0010-사용-지표와-전송-원칙-변경.md) | 외부 분석 도구 | 고유 사용자 수를 모른다 |
+
+### 리뷰 세 번
+
+공용 타입과 보안 헤더를 먼저 고정하고, 에이전트들이 각자 워크트리에서 모듈을 만든 뒤 순서대로 합쳤습니다. 구현은 Claude가 맡고, 리뷰는 구현에 참여하지 않은 다른 회사의 모델에 맡겼습니다. [ADR 0007](docs/adr/0007-병렬-개발과-독립-리뷰.md)
+
+| 리뷰 | 모델 | 찾은 것 | 이어진 변경 |
+|---|---|---|---|
+| 1. 기능·프라이버시 | Codex (GPT 계열) | 차단 1건(가린 이름이 카드와 링크에 남음), 파서 결함 3건 | [ADR 0009](docs/adr/0009-독립-리뷰-이후-프라이버시-강화.md) |
+| 2. 보안·노출 | Antigravity (Gemini 계열) | 중요 6건, 경미 4건 | [ADR 0013](docs/adr/0013-보안-리뷰-대응.md) |
+| 3. 재검증 | Antigravity (Gemini 계열) | 새 경미 6건. 판정 "공개 가능" | [PR #2](https://github.com/jcmaker/talk-wrapped/pull/2) |
+
+## 측정
+
+| 항목 | 값 | 조건 |
+|---|---|---|
+| 테스트 | 단위 257개, 브라우저 37개씩 세 환경 통과 | [CI](https://github.com/jcmaker/talk-wrapped/actions/runs/51688766444), 커밋 `8c928f0`, 배포와 같은 컨테이너 |
+| 메시지 10만 개 | 올린 뒤 첫 장까지 1.4–1.9초 | 같은 CI. 합성 대화, 환경마다 1회 |
+| Lighthouse | 성능·접근성·권장사항·SEO 모두 100 | 13.9.1, 2026-12-25, talkwrapped.com 첫 화면. 모바일 3회와 데스크톱 1회 |
+
+## 아직 모르는 것
+
+- 실제 파일로 확인한 형식은 Mac CSV뿐입니다. [지원하는 형식](docs/export-formats.md)의 나머지는 공개된 파일 구조를 대조해 만들었습니다. 안 열리면 이슈로 알려 주세요. **대화 파일은 첨부하지 마세요.**
+- 실제 휴대폰과 카카오톡 인앱 브라우저에서의 공유는 확인하지 못했습니다.
+
+<details>
+<summary><b>개발과 구조</b></summary>
 
 ```sh
 npm ci
 npm run dev
-npm run check   # 타입 검사 + lint + 단위 테스트 + 프로덕션 빌드
-npx playwright install chromium webkit
-npm run e2e     # 프로덕션 빌드를 preview로 띄워 검사
-E2E_BASE_URL=https://주소 npm run e2e   # 이미 떠 있는 서버 검사
+npm run check   # 타입, lint, 단위 테스트, 빌드
+npx playwright install chromium webkit && npm run e2e
 ```
-
-## 구조
 
 | 경로 | 역할 |
 |---|---|
-| `src/core/types.ts` | 모듈 경계 계약(메시지, 리포트, 슬라이드, Worker 프로토콜) |
-| `src/core/parse` | 내보내기 파일 → `ParsedChat` |
-| `src/core/aggregate` | `ParsedChat` → `Report` |
-| `src/core/text.ts` | 파일과 링크에서 읽은 글자의 정리 규칙 |
-| `src/fonts.ts` | 대화 글자를 그리는 통짜 글꼴 |
-| `src/share` | 공유 링크 인코딩·검증, 이름 가리기 |
-| `src/story` | `Report` → 슬라이드 문구, 스토리 플레이어 |
-| `src/card` | canvas 결산 카드, 이미지 저장·공유 |
-| `src/landing` | 랜딩, 내보내기 안내, 오류 화면 |
-| `src/events.ts` | 세는 이벤트의 전체 목록과 전송 |
-| `server/counter.ts` | 이벤트 일별 합계(SQLite)와 `/stats`의 인증·CSV·JSON |
-| `server/stats.ts` | `/stats` 화면(서버가 그리는 표) |
-| `Caddyfile` | 보안·캐시 헤더의 단일 원천(`vite preview`도 읽는다) |
+| `src/core` | 파일 읽기, 집계, Worker |
+| `src/story`, `src/card` | 스토리 화면, canvas 카드 |
+| `src/share` | 공유 링크, 이름 가리기 |
+| `server` | 이벤트 카운터와 통계 화면 |
+| `docs` | [결정 기록](docs/adr/README.md), [파일 형식](docs/export-formats.md), [운영과 배포](docs/operations.md) |
 
-공유 링크의 필드 순서를 바꾸면 `src/share/link.ts`의 `VERSION`을 올린다.
+React 19, TypeScript, Vite, Tailwind · Node, SQLite · Caddy, Docker, Railway
 
-## 지원하는 내보내기 형식
+실제 대화 파일은 커밋하지 않습니다. `tests/fixtures`는 전부 합성 데이터입니다.
 
-카카오는 형식을 문서로 공개하지 않는다. **실제 파일로 확인한 것은 Mac CSV뿐이다.** Windows·Android·iPhone은 공개 저장소에 있는 파일 구조를 대조해 정했으므로 실제 파일과 다를 수 있다(2026-12 기준).
+</details>
 
-| 기기 | 파일 | 메시지 줄 |
-|---|---|---|
-| Mac | `.csv` | `2026-04-16 09:45:29,"이름","내용"` (삭제된 메시지는 날짜·이름이 빈 행) |
-| Windows | `.txt` | 날짜선 아래 `[이름] [오전 9:45] 내용`, 24시간제 `[이름] [13:45] 내용` |
-| Android | `.txt` | `2026년 4월 16일 오전 9:45, 이름 : 내용` |
-| iPhone | `.txt`(긴 대화는 여러 개), `.zip` | `2026. 4. 16. 오전 9:45, 이름 : 내용` |
+---
 
-영어 앱의 대응 형식과 구형 Android(`오후 10:50, 2011년 11월 6일, …`)도 읽는다.
+카카오와 무관한 비공식 서비스입니다. 카카오톡은 주식회사 카카오의 상표입니다.
 
-## 지표
-
-하루(한국 시간) 합계만 센다. 목록은 `src/events.ts`가 전부이고, 서버는 목록에 없는 본문을 버린다.
-
-| 이벤트 | 세는 때 |
-|---|---|
-| `visit` | 랜딩이 보일 때. 페이지를 한 번 여는 동안 한 번 |
-| `sample_start` | "샘플로 체험하기"를 누를 때 |
-| `analyze_done` | 올린 파일의 결산이 처음 나올 때 |
-| `story_end` | 스토리를 끝까지 넘길 때(샘플·링크 포함, 다시 보기와 중간에 닫기는 제외) |
-| `card_save` | 결산 카드를 저장하거나 공유할 때 |
-| `slide_save` | 스토리 한 장을 저장하거나 공유할 때 |
-| `link_create` | 공유 링크를 복사할 때(직접 복사할 링크를 보여 준 경우 포함) |
-| `link_open` | 공유 링크로 결산이 열릴 때 |
-
-`analyze_done`은 형식(`mac` `windows` `android` `ios`), 인원 구간(`people_2`는 2명 이하, `people_3-9`, `people_10+`), 메시지 수 구간으로도 나눠 세며 서로 조합하지 않는다(`analyze_done:mac`).
-
-- IP, User-Agent, 쿠키, 식별자는 저장하거나 로그에 남기지 않는다. 고유 사용자 수는 알 수 없다. 단, Railway와 Cloudflare 엣지의 접속 기록은 우리가 끌 수 없다. 그래서 이벤트 이름은 주소가 아니라 본문에 담는다.
-- DNT·GPC를 켠 브라우저는 보내지 않는다. 실패하면 다시 보내지 않는다.
-- 전체 합산 초당 100건까지만 센다. 스크립트로 숫자를 부풀리는 것은 완전히 막을 수 없다.
-
-조회: `https://talkwrapped.com/stats`를 열고 아이디는 아무거나, 비밀번호에 Railway 서비스 `web`의 변수 `STATS_TOKEN` 값을 넣는다. `?format=csv`, `?format=json`은 저장된 것을 전부 준다. 변수를 비우면 통계 경로는 404다. 틀린 값에는 1초 늦게 답하고, 맞는 값에는 언제나 바로 답한다. 막아 주는 것은 토큰의 길이이므로 아래처럼 긴 난수를 쓴다.
-
-개발 중 시험한 날은 `.railway/railway.ts`의 `STATS_TEST_DAYS`에 적는다(`2026-12-25,2026-12-26`). 숫자는 그대로 보이고 그 날짜에 "테스트 포함"이 붙는다. 주소에 `test=0`을 붙이면 화면·CSV·JSON 모두 그 날짜를 뺀다.
-
-## 배포 (Railway)
-
-루트 `Dockerfile`이 빌드한 파일을 Caddy가 서비스하고, 같은 컨테이너의 카운터가 볼륨 `/data`에 횟수를 쌓는다. Caddy와 카운터는 root가 아닌 `node` 사용자로 돈다(root로 붙는 볼륨의 소유자만 시작할 때 바꾼다). 볼륨은 한 번에 한 컨테이너에만 붙으므로 재배포할 때 잠깐 끊긴다. Railpack 정적 사이트 대신 Dockerfile을 쓰는 이유는 보안 헤더, 해시 에셋 404, 미리 압축한 brotli를 한 파일에서 고정하고 CI에서 같은 컨테이너를 검사하기 위해서다.
-
-```sh
-railway link              # 처음이면 railway init --name talk-wrapped 후 railway add --service web
-openssl rand -hex 24 | railway variable set STATS_TOKEN --stdin --skip-deploys --service web
-railway config plan       # .railway/railway.ts: 서비스 web, 볼륨, 도메인, /healthz 헬스체크
-railway config apply
-railway domain            # 기본 도메인 발급 (OG 이미지 절대 주소에 쓰이므로 배포보다 먼저)
-npm run deploy            # 커밋한 상태이고 그 커밋의 CI 4개가 모두 성공했을 때만 올린다
-node scripts/check-server.mjs https://발급된-도메인
-```
-
-GitHub 연동으로 배포하려면 대시보드에서 서비스에 저장소의 `main`을 연결한다. 추가 설정은 없다.
-
-### 기준 주소
-
-빌드 값 `VITE_SITE_URL` 하나로 바꾼다. 빌드 때 박히므로 바꾸면 다시 배포한다.
-
-| | 비움(기본) | 값을 줌 |
-|---|---|---|
-| canonical, `og:url`, 카드 워터마크 | `https://talkwrapped.com` | 그 주소 |
-| 공유 링크 | 지금 열린 주소 | 그 주소 |
-| `og:image` | Railway가 발급한 도메인 | 그 주소 |
-
-운영은 `.railway/railway.ts`에서 `VITE_SITE_URL=https://talkwrapped.com`을 준다. 그래서 Railway 기본 도메인에서 만든 공유 링크도 `talkwrapped.com`을 가리킨다.
-
-## 알려진 한계
-
-고치지 않기로 한 것이다. 이유는 [ADR 0013](docs/adr/0013-보안-리뷰-대응.md)과 [0014](docs/adr/0014-통계-잠금-대신-지연과-배포-조건.md)에 있다.
-
-- 이벤트 숫자(`/e`)는 스크립트로 부풀리거나, 초당 한도를 채워 다른 사람의 집계를 빠뜨릴 수 있다. 추세만 본다.
-- `/stats`는 IP를 쓰지 않아 사람별로 시도 횟수를 막지 못한다. 토큰이 짧으면 안전하지 않다.
-- 이미지를 저장하면 그 이미지의 `blob:` 주소가 같은 탭에서 60초 동안 남는다. 일찍 지우면 일부 브라우저에서 저장이 끊긴다.
-- 공유 링크는 연 사람의 브라우저 방문 기록에 주소째 남고, 회수할 수 없다.
-- Docker 이미지와 GitHub Actions는 다이제스트가 아니라 태그로 가리킨다.
+코드는 [MIT 라이선스](LICENSE)입니다. 서비스 이름, 도메인, 카드 디자인은 라이선스 대상이 아닙니다.
