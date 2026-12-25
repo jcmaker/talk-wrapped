@@ -8,7 +8,9 @@
 
 | 이벤트 | 세는 때 |
 |---|---|
-| `visit` | 랜딩이 보일 때. 페이지를 한 번 여는 동안 한 번 |
+| `visit` | 랜딩이 보일 때. 페이지를 한 번 여는 동안 한 번. 유입 경로와 기기 구간이 붙는다 |
+| `guide_open` | 안내 페이지(`/guide`)를 열 때 |
+| `pick_cancel` | 파일 선택 창을 열었다가 고르지 않고 닫을 때. 기기 구간이 붙는다 |
 | `sample_start` | "샘플로 체험하기"를 누를 때 |
 | `analyze_done` | 올린 파일의 결산이 처음 나올 때 |
 | `analyze_fail` | 올린 파일의 결산을 끝내지 못할 때 |
@@ -16,10 +18,18 @@
 | `card_save` | 결산 카드를 저장하거나 공유할 때 |
 | `slide_save` | 스토리 한 장을 저장하거나 공유할 때 |
 | `link_create` | 공유 링크를 복사할 때(직접 복사할 링크를 보여 준 경우 포함) |
-| `link_open` | 공유 링크로 결산이 열릴 때 |
+| `link_open` | 공유 링크로 결산이 열릴 때. 이 사람이 첫 화면으로 가면 `visit`도 더하지만 구간은 붙지 않는다 |
 
-`analyze_done`은 형식(`mac` `windows` `android` `ios`), 인원 구간(`people_2`는 2명 이하, `people_3-9`, `people_10+`), 메시지 수 구간으로도 나눠 세며 서로 조합하지 않는다(`analyze_done:mac`). `analyze_fail`은 원인을 `format`(모르는 형식), `file`(비었거나 섞이거나 깨진 파일), `limit`(크기·시간 초과), `crash`(예외)로만 나눈다. 안내 페이지(`/guide`)에는 스크립트가 없어 방문을 세지 않는다.
+`analyze_done`은 형식(`mac` `windows` `android` `ios`), 인원 구간(`people_2`는 2명 이하, `people_3-9`, `people_10+`), 메시지 수 구간으로도 나눠 세며 서로 조합하지 않는다(`analyze_done:mac`). `analyze_fail`은 원인을 `format`(모르는 형식), `file`(비었거나 섞이거나 깨진 파일), `limit`(크기·시간 초과), `crash`(예외)로만 나눈다.
 
+`visit`은 두 가지로도 나눠 세며 서로 조합하지 않는다. 가르는 법과 이유는 [ADR 0021](adr/0021-유입-경로와-기기-집계.md)에 있다.
+
+- 유입 경로: `from_direct`(직접 입력, 또는 앞 페이지를 알 수 없음), `from_messenger`, `from_instagram`, `from_threads`, `from_search`, `from_blog`, `from_geeknews`, `from_disquiet`, `from_other`
+- 기기: `device_android`, `device_iphone`(iPad 포함), `device_pc`, `device_other`. `pick_cancel`에도 붙는다.
+
+공유 링크로 들어왔거나 안내 페이지에서 옮겨 온 방문에는 구간이 없다. 그래서 구간의 합은 `visit`보다 작다. 앞 페이지를 넘기지 않는 앱과 사이트가 많으므로 채널별 수는 최솟값으로 읽고, `from_direct`를 "주소를 직접 친 사람"으로 읽지 않는다. `pick_cancel`은 Chrome 113, Firefox 91, Safari 16.4부터 센다.
+
+- 유입 경로와 기기는 브라우저 안에서 구간 이름으로 바꾼다. 앞 페이지의 주소·검색어와 User-Agent 원문은 본문에 담지 않는다.
 - IP, User-Agent, 쿠키, 식별자는 저장하거나 로그에 남기지 않는다. 고유 사용자 수는 알 수 없다. 단, Railway와 Cloudflare 엣지의 접속 기록은 우리가 끌 수 없다. 그래서 이벤트 이름은 주소가 아니라 본문에 담는다.
 - DNT·GPC를 켠 브라우저는 보내지 않는다. 실패하면 다시 보내지 않는다.
 - 전체 합산 초당 100건까지만 센다. 스크립트로 숫자를 부풀리는 것은 완전히 막을 수 없다.

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { track } from '../events.ts'
 import { toneStyle } from '../ui/tones.ts'
+import { cancelled } from '../visit.ts'
 
 // Android 파일 선택기는 accept가 좁으면 txt/csv를 회색으로 막기도 해서 넉넉하게 적는다.
 const ACCEPT = '.txt,.csv,.zip,text/plain,text/csv,application/zip,application/x-zip-compressed'
@@ -34,6 +36,14 @@ export function useFilePicker(onFiles: (files: File[]) => void) {
       window.removeEventListener('drop', drop)
     }
   }, [onFiles])
+
+  // 고르지 않고 닫은 횟수. 이 이벤트를 모르는 옛 브라우저에서는 세지 못한다(docs/adr/0021)
+  useEffect(() => {
+    const el = input.current
+    const cancel = () => track(cancelled())
+    el?.addEventListener('cancel', cancel)
+    return () => el?.removeEventListener('cancel', cancel)
+  }, [])
 
   const picker = (
     <>

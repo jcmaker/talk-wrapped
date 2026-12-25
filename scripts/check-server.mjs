@@ -61,7 +61,8 @@ const guide = await get('/guide')
 assert.equal(guide.status, 200)
 assert.equal(h(guide, 'cache-control'), 'no-cache, no-transform')
 assert.equal(h(guide, 'content-security-policy'), csp)
-assert(!/<script/.test(guide.body), '안내 페이지에 스크립트가 있음')
+const guideScripts = guide.body.match(/<script[^>]*>/g) ?? []
+assert(guideScripts.length === 1 && / src="\/assets\/guide-/.test(guideScripts[0]), `안내 페이지에 횟수를 세는 것 말고 다른 스크립트가 있음: ${guideScripts}`)
 for (const [name, page, path, needs] of [
   ['홈', html, '/', ['세 단계면', '대화가 서버로 가나요?', 'AI에 대화를 올리나요?', '카카오와 무관한 비공식 서비스']],
   ['안내', guide.body, '/guide', ['대화내용 내보내기', 'Ctrl+S', '대화 내용 관리', 'KakaoTalkChats.txt', '‘텍스트 메시지만 보내기’', '길게 눌러 ‘파일 앱에 저장’', '카카오와 무관한 비공식 서비스']],
@@ -108,7 +109,7 @@ const send = async (body, headers = {}) => (await get('/e', undefined, { method:
 for (let i = 0; i < 20 && (await get('/stats')).status === 502; i++) await new Promise((r) => setTimeout(r, 500))
 assert.equal(await send('hello'), 400)
 assert.equal(await send('visit x'), 400)
-assert.equal(await send('analyze_fail unknown-format'), 400)
+for (const bad of ['analyze_fail unknown-format', 'visit from_nowhere device_pc', 'visit from_direct', 'pick_cancel']) assert.equal(await send(bad), 400)
 assert.equal(await send('visit'.padEnd(5000)), 413)
 assert.equal(await send('visit', { 'sec-fetch-site': 'cross-site' }), 403)
 const stats = await get('/stats')

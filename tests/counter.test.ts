@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { analyzed, failed, track } from '../src/events.ts'
+import { analyzed, DEVICES, failed, SOURCES, track } from '../src/events.ts'
 import { createCounter } from '../server/counter.ts'
 
 let server: Server
@@ -53,6 +53,24 @@ test('분석 실패는 고정된 원인 이름 넷으로만 센다', async () =>
   for (const bad of ['analyze_fail', 'analyze_fail unknown-format', 'analyze_fail 김민준.txt', 'analyze_fail format x']) expect(await send(bad), bad).toBe(400)
   expect(await total()).toEqual({ analyze_fail: 8, 'analyze_fail:format': 1, 'analyze_fail:file': 4, 'analyze_fail:limit': 2, 'analyze_fail:crash': 1 })
   expect(await (await stats('')).text()).toContain('<li>분석 실패 <b>8</b></li>')
+})
+
+test('방문은 유입 경로와 기기를 따로 세고, 구간 없는 예전 방문과 합계가 이어진다', async () => {
+  const db = file()
+  server.close()
+  const old = new DatabaseSync(db) // 구간이 생기기 전에 쌓인 저장소
+  old.exec("CREATE TABLE counts (day TEXT, event TEXT, n INTEGER NOT NULL, PRIMARY KEY (day, event)) WITHOUT ROWID; INSERT INTO counts VALUES ('2026-12-25', 'visit', 40), ('2026-12-25', 'story_end', 7)")
+  old.close()
+  await start(db)
+  for (const s of SOURCES) for (const d of DEVICES) expect(await send(`visit ${s} ${d}`)).toBe(204)
+  for (const ok of ['visit', 'guide_open', 'pick_cancel device_iphone']) expect(await send(ok), ok).toBe(204)
+  for (const bad of ['visit from_direct', 'visit device_pc', 'visit device_pc from_direct', 'visit from_news.hada.io device_pc', 'visit from_direct device_pc Mozilla/5.0', 'visit https://news.hada.io/ device_pc', 'pick_cancel', 'pick_cancel from_direct', 'guide_open device_pc']) expect(await send(bad), bad).toBe(400)
+  const t = await total()
+  expect(t).toMatchObject({ visit: 40 + 36 + 1, story_end: 7, 'visit:from_geeknews': 4, 'visit:device_android': 9, guide_open: 1, pick_cancel: 1, 'pick_cancel:device_iphone': 1 })
+  expect(Object.keys(t).filter((k) => k.startsWith('visit:'))).toHaveLength(SOURCES.length + DEVICES.length) // 조합은 저장하지 않는다
+  const html = await (await stats('')).text()
+  for (const has of ['<li>방문 <b>77</b></li>', '<li>안내 페이지 열람 <b>1</b></li>', '<li>파일 선택 취소 <b>1</b></li>', '<th>GeekNews</th><td>4</td>', '<th>iPhone·iPad</th><td>9</td><td>1</td>']) expect(html).toContain(has)
+  expect(await (await stats('?format=csv')).text()).toContain(',visit:from_threads,4')
 })
 
 test('통계는 비밀번호가 있어야 보이고 표·JSON·CSV로 준다', async () => {
