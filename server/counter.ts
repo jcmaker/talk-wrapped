@@ -4,17 +4,24 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
-import { DEVICES, ENDS, EVENTS, FORMATS, MESSAGES, PEOPLE, REASONS, SOURCES } from '../src/events.ts'
-import { css, kst, page, parseTestDays, type Row, sum } from './stats.ts'
+import { DEVICES, ENDS, EVENTS, FORMATS, MESSAGES, ORIGINS, PEOPLE, REASONS, SOURCES } from '../src/events.ts'
+import { css, kst, PERIODS, page, parseTestDays, sum } from './stats.ts'
+import { recent, type Row } from './summary.ts'
 
-/** 구간 이름이 꼭 붙어야 하는 이벤트. visit과 story_end는 구간 없이도 받는다(사이트 안 이동, 옛 화면을 열어 둔 사람) */
+/** 구간 이름이 꼭 붙어야 하는 이벤트. visit과 story_end는 구간 없이도, analyze_done은 유입 경로 없이도 받는다(사이트 안 이동, 옛 화면을 열어 둔 사람) */
 const DETAILED = new Set<string>(['analyze_done', 'analyze_fail', 'pick_cancel'])
 /** 받을 수 있는 본문 전부 → 1씩 더할 항목. 형식과 구간은 조합하지 않고 따로 센다 */
 const ACCEPT = new Map<string, string[]>(EVENTS.filter((e) => !DETAILED.has(e)).map((e) => [e, [e]]))
 for (const s of SOURCES) for (const d of DEVICES) ACCEPT.set(`visit ${s} ${d}`, ['visit', `visit:${s}`, `visit:${d}`])
 for (const x of ENDS) ACCEPT.set(`story_end ${x}`, ['story_end', `story_end:${x}`])
 for (const d of DEVICES) ACCEPT.set(`pick_cancel ${d}`, ['pick_cancel', `pick_cancel:${d}`])
-for (const f of FORMATS) for (const p of PEOPLE) for (const m of MESSAGES) ACCEPT.set(`analyze_done ${f} ${p} ${m}`, ['analyze_done', ...[f, p, m].map((x) => `analyze_done:${x}`)])
+for (const f of FORMATS)
+  for (const p of PEOPLE)
+    for (const m of MESSAGES)
+      for (const o of [null, ...ORIGINS]) {
+        const parts = [f, p, m, ...(o ? [o] : [])]
+        ACCEPT.set(`analyze_done ${parts.join(' ')}`, ['analyze_done', ...parts.map((x) => `analyze_done:${x}`)])
+      }
 for (const r of REASONS) ACCEPT.set(`analyze_fail ${r}`, ['analyze_fail', `analyze_fail:${r}`])
 
 const MAX_BODY = 100
@@ -82,14 +89,16 @@ export function createCounter(file: string, token: string | undefined, tests?: s
     }
     const format = q.get('format')
     if (format === 'css') return end(res, 200, 'text/css', css)
-    // 기본은 저장된 것 전부다. 테스트 날짜는 test=0일 때만 빼며 화면·CSV·JSON이 같다
+    // 기본은 저장된 것 전부다. 테스트 날짜는 test=0일 때만 빼고 기간은 days로 고르며 화면·CSV·JSON이 같다
     const without = q.get('test') === '0'
-    const rows = (all.all() as unknown as Row[]).filter((r) => !without || !testDays.has(r.day))
+    const days = PERIODS.find((d) => String(d) === q.get('days'))
+    const kept = (all.all() as unknown as Row[]).filter((r) => !without || !testDays.has(r.day))
+    const rows = recent(kept, today(), days)
     if (format === 'csv') return end(res, 200, 'text/csv', ['day,event,count', ...rows.map((r) => `${r.day},${r.event},${r.n}`)].join('\n'))
-    if (format !== 'json') return end(res, 200, 'text/html', page(rows, testDays, without, Date.now()))
-    const days: Record<string, Record<string, number>> = {}
-    for (const { day, event, n } of rows) (days[day] ??= {})[event] = n
-    end(res, 200, 'application/json', JSON.stringify({ timezone: 'Asia/Seoul', total: sum(rows), days }, null, 2))
+    if (format !== 'json') return end(res, 200, 'text/html', page(kept, testDays, without, Date.now(), days))
+    const byDay: Record<string, Record<string, number>> = {}
+    for (const { day, event, n } of rows) (byDay[day] ??= {})[event] = n
+    end(res, 200, 'application/json', JSON.stringify({ timezone: 'Asia/Seoul', total: sum(rows), days: byDay }, null, 2))
   }
 
   return function handle(req: IncomingMessage, res: ServerResponse) {

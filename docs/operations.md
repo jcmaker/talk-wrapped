@@ -20,7 +20,7 @@
 | `link_create` | 공유 링크를 복사할 때(직접 복사할 링크를 보여 준 경우 포함) |
 | `link_open` | 공유 링크로 결산이 열릴 때. 이 사람이 첫 화면으로 가면 `visit`도 더하지만 구간은 붙지 않는다 |
 
-`analyze_done`은 형식(`mac` `windows` `android` `ios`), 인원 구간(`people_2`는 2명 이하, `people_3-9`, `people_10+`), 메시지 수 구간으로도 나눠 세며 서로 조합하지 않는다(`analyze_done:mac`). `analyze_fail`은 원인을 `format`(모르는 형식), `file`(비었거나 섞이거나 깨진 파일), `limit`(크기·시간 초과), `crash`(예외)로만 나눈다.
+`analyze_done`은 형식(`mac` `windows` `android` `ios`), 인원 구간(`people_2`는 2명 이하, `people_3-9`, `people_10+`), 메시지 수 구간으로도 나눠 세며 서로 조합하지 않는다(`analyze_done:mac`). 그 페이지를 연 유입 경로도 따로 더한다(`analyze_done:from_geeknews`). 유입 구간이 없는 방문에서 분석한 것은 `analyze_done:from_none`이다. `analyze_fail`은 원인을 `format`(모르는 형식), `file`(비었거나 섞이거나 깨진 파일), `limit`(크기·시간 초과), `crash`(예외)로만 나눈다.
 
 `visit`은 두 가지로도 나눠 세며 서로 조합하지 않는다. 가르는 법과 이유는 [ADR 0021](adr/0021-유입-경로와-기기-집계.md)에 있다.
 
@@ -28,6 +28,8 @@
 - 기기: `device_android`, `device_iphone`(iPad 포함), `device_pc`, `device_other`. `pick_cancel`에도 붙는다.
 
 공유 링크로 들어왔거나 안내 페이지에서 옮겨 온 방문, 새로고침이나 뒤로 가기로 다시 연 방문에는 구간이 없다. 그래서 구간의 합은 `visit`보다 작다. 앞 페이지를 넘기지 않는 앱과 사이트가 많으므로 채널별 수는 최솟값으로 읽고, `from_direct`를 "주소를 직접 친 사람"으로 읽지 않는다. `pick_cancel`은 Chrome 113, Firefox 91, Safari 16.4부터 센다.
+
+채널별 전환은 `analyze_done:from_… ÷ visit:from_…`이다. 메신저에서 다른 브라우저로 옮겨 열거나 안내 페이지에 다녀온 뒤의 분석은 그 채널로 이어지지 않으므로 실제보다 낮게 나온다.
 
 완주율은 `story_end:file ÷ analyze_done`이다. `/stats`가 나눠 센 첫 온전한 날(2026-12-26)부터 계산한다. `story_end` 합계에는 샘플과 공유 링크가 들어 있으므로 분석과 견주지 않는다.
 
@@ -57,7 +59,9 @@
 
 조회: `https://talkwrapped.com/stats`를 열고 아이디는 아무거나, 비밀번호에 Railway 서비스 `web`의 변수 `STATS_TOKEN` 값을 넣는다. `?format=csv`, `?format=json`은 저장된 것을 전부 준다. 변수를 비우면 통계 경로는 404다. 틀린 값에는 1초 늦게 답하고, 맞는 값에는 언제나 바로 답한다. 막아 주는 것은 토큰의 길이이므로 아래처럼 긴 난수를 쓴다.
 
-개발 중 시험한 날은 `.railway/railway.ts`의 `STATS_TEST_DAYS`에 적는다(`2026-12-25,2026-12-26`). 숫자는 그대로 보이고 그 날짜에 "테스트 포함"이 붙는다. 주소에 `test=0`을 붙이면 화면·CSV·JSON 모두 그 날짜를 뺀다.
+개발 중 시험한 날은 `.railway/railway.ts`의 `STATS_TEST_DAYS`에 적는다(`2026-12-25,2026-12-26`). 숫자는 그대로 보이고 그 날짜에 "테스트 포함"이 붙는다. 주소에 `test=0`을 붙이면 화면·CSV·JSON 모두 그 날짜를 뺀다. `days=7`이나 `days=30`을 붙이면 오늘을 포함한 그 기간만 본다.
+
+화면 맨 위의 요약은 저장된 합계에 고정된 규칙을 적용한 것이다. 분모가 20보다 작으면 비율을 적지 않는다. 계산법은 [ADR 0022](adr/0022-통계-요약.md)에 있다.
 
 ## 배포 (Railway)
 

@@ -112,7 +112,7 @@ test('파일을 올린 뒤 나가는 것은 정적 파일과 정해진 이벤트
   await copyLink(page)
   await page.getByRole('button', { name: '처음부터 다시 보기' }).click()
   await finishStory(page) // 다시 본 것은 세지 않는다
-  await expect.poll(() => events).toEqual([`visit from_direct ${deviceName()}`, 'analyze_done mac people_3-9 messages_under_1000', 'story_end file', 'card_save', 'link_create'])
+  await expect.poll(() => events).toEqual([`visit from_direct ${deviceName()}`, 'analyze_done mac people_3-9 messages_under_1000 from_direct', 'story_end file', 'card_save', 'link_create'])
   expect(sent).toEqual([])
 
   // 요청의 주소·헤더·본문 어디에도 픽스처에서 나온 말이 없다
