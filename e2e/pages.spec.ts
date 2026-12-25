@@ -48,6 +48,52 @@ test('구조화 데이터 블록은 CSP에 막히지 않고, FAQ는 화면과 �
   expect(await page.evaluate(() => (window as unknown as { broken: string[] }).broken)).toEqual([])
 })
 
+test('저장소 링크는 고정된 주소이고, 공유받은 결산의 주소나 Referer를 넘기지 않는다', async ({ page, context }) => {
+  const REPO = 'https://github.com/jcmaker/talk-wrapped'
+  const sent: Record<string, string>[] = []
+  await context.route(`${REPO}*`, (route) => {
+    sent.push({ url: route.request().url(), ...route.request().headers() })
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>repo</title>' })
+  })
+  // 공유 링크로 들어왔다가 첫 화면으로 온 사람
+  await page.goto('/#r=1.AAAAinvalid')
+  await page.getByRole('button', { name: '처음으로' }).click()
+  await page.getByText('대화가 서버로 가나요?').click()
+  const tryLink = async (name: string) => {
+    const link = page.getByRole('link', { name })
+    await expect(link).toHaveAttribute('href', REPO)
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    const [popup] = await Promise.all([context.waitForEvent('page'), link.click()])
+    await popup.waitForLoadState()
+    expect(await popup.evaluate(() => [document.referrer, window.opener])).toEqual(['', null])
+    await popup.close()
+  }
+  await tryLink('코드로 직접 확인할 수 있습니다.')
+  await tryLink('소스 코드')
+  await page.goto('/guide')
+  await tryLink('소스 코드')
+  expect(sent.length).toBeGreaterThanOrEqual(3)
+  for (const request of sent) {
+    expect(request.url).toBe(REPO)
+    expect(request.referer).toBeUndefined()
+  }
+})
+
+test('공유 링크를 열면 정적 본문의 제목 글꼴을 부르지 않는다', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.prerendered')).toHaveCount(0) // 앱이 갈아 끼웠다
+  const html = await (await page.request.get('/')).text()
+  expect(html).toContain('<div class="prerendered">')
+  const family = await page.evaluate(() => {
+    const box = document.createElement('div')
+    box.className = 'prerendered'
+    box.innerHTML = '<p class="font-display">가</p>'
+    document.body.append(box)
+    return getComputedStyle(box.firstElementChild!).fontFamily
+  })
+  expect(family).toBe('sans-serif')
+})
+
 test('분석에 실패하면 고정된 원인 이름만 보낸다', async ({ page, context }) => {
   const events: string[] = []
   await context.route('**/e', (route) => {

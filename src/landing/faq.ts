@@ -1,8 +1,16 @@
+interface Item { q: string; a: string; source?: true }
+
+export const SOURCE_URL = 'https://github.com/jcmaker/talk-wrapped'
+export const SOURCE_NOTE = '코드로 직접 확인할 수 있습니다.'
+/** 화면에 보이는 답 전체. source가 있으면 저장소 링크가 뒤에 붙는다 */
+export const answer = ({ a, source }: Item) => (source ? `${a} ${SOURCE_NOTE}` : a)
+
 /** 홈의 자주 묻는 질문. 화면(Landing)과 구조화 데이터(prerender)가 같은 글을 쓴다 */
-export const FAQ: { q: string; a: string }[] = [
+export const FAQ: Item[] = [
   {
     q: '대화가 서버로 가나요?',
     a: '아니요. 파일을 읽고 세는 일은 모두 이 브라우저 안에서 합니다. 서버는 방문이나 분석 완료 같은 이벤트의 이름별 횟수만 세고, 대화 내용·이름·파일은 받지 않습니다.',
+    source: true,
   },
   {
     q: 'AI에 대화를 올리나요?',

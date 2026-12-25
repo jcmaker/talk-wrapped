@@ -1,3 +1,5 @@
+import { SourceLink } from '../ui/SourceLink.tsx'
+import { SOURCE_NOTE } from './faq.ts'
 import { GUIDES } from './guides.ts'
 
 const FAQ = [
@@ -71,7 +73,15 @@ export function GuidePage() {
             {FAQ.map(([q, a]) => (
               <div key={q} className="border-b-2 border-dotted border-fg py-4">
                 <dt className="text-lg font-bold">{q}</dt>
-                <dd className="mt-1">{a}</dd>
+                <dd className="mt-1">
+                  {a}
+                  {q === FAQ.at(-1)![0] && (
+                    <>
+                      {' '}
+                      <SourceLink>{SOURCE_NOTE}</SourceLink>
+                    </>
+                  )}
+                </dd>
               </div>
             ))}
           </dl>
@@ -86,6 +96,7 @@ export function GuidePage() {
       </main>
       <footer className={`tone-night ${PLATE} pb-[max(2rem,env(safe-area-inset-bottom))] text-sm`}>
         <p>카카오와 무관한 비공식 서비스입니다. 카카오톡은 주식회사 카카오의 상표입니다.</p>
+        <SourceLink className="inline-flex min-h-12 items-center font-bold">소스 코드</SourceLink>
       </footer>
     </>
   )

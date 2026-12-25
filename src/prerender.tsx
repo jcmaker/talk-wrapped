@@ -1,12 +1,16 @@
 // 빌드 때만 돈다(vite.config.ts). 자바스크립트 없이도 읽히는 본문과 구조화 데이터를 만든다.
 import { renderToStaticMarkup } from 'react-dom/server'
-import { FAQ } from './landing/faq.ts'
+import { answer, FAQ } from './landing/faq.ts'
 import { GuidePage } from './landing/GuidePage.tsx'
 import Landing from './landing/Landing.tsx'
 
 const nothing = () => {}
 /** 브라우저가 그리는 것과 같은 컴포넌트를 쓰므로 크롤러와 사람이 보는 글이 같다 */
-export const home = () => renderToStaticMarkup(<Landing onFiles={nothing} onSample={nothing} />)
+export const home = () => renderToStaticMarkup(
+  <div className="prerendered">
+    <Landing onFiles={nothing} onSample={nothing} />
+  </div>,
+)
 export const guide = () => renderToStaticMarkup(<GuidePage />)
 
 export function jsonLd(site: string): string {
@@ -26,7 +30,7 @@ export function jsonLd(site: string): string {
     },
     {
       '@type': 'FAQPage',
-      mainEntity: FAQ.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+      mainEntity: FAQ.map((item) => ({ '@type': 'Question', name: item.q, acceptedAnswer: { '@type': 'Answer', text: answer(item) } })),
     },
   ]
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c')

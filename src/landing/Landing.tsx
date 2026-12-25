@@ -1,8 +1,9 @@
 import { useRef, type ReactNode } from 'react'
 import { Button } from '../ui/Button.tsx'
+import { SourceLink } from '../ui/SourceLink.tsx'
 import { Stamp } from '../ui/Stamp.tsx'
 import { ExportGuide } from './ExportGuide.tsx'
-import { FAQ } from './faq.ts'
+import { FAQ, SOURCE_NOTE } from './faq.ts'
 import { InAppNotice } from './InAppNotice.tsx'
 import { PrivacyDialog } from './PrivacyDialog.tsx'
 import { detectInApp } from './inApp.ts'
@@ -167,10 +168,18 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
             묻는 질문
           </h2>
           <div className="lg:self-end">
-            {FAQ.map(({ q, a }) => (
+            {FAQ.map(({ q, a, source }) => (
               <details key={q} className="border-b-2 border-dotted border-fg">
                 <summary className="min-h-12 cursor-pointer py-3 text-lg font-bold">{q}</summary>
-                <p className="pb-4">{a}</p>
+                <p className="pb-4">
+                  {a}
+                  {source && (
+                    <>
+                      {' '}
+                      <SourceLink>{SOURCE_NOTE}</SourceLink>
+                    </>
+                  )}
+                </p>
               </details>
             ))}
           </div>
@@ -178,9 +187,12 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
       </main>
       <footer className={`tone-night ${PLATE} pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] text-sm lg:flex lg:items-center lg:justify-between`}>
         <p>카카오와 무관한 비공식 서비스입니다.</p>
-        <button type="button" onClick={() => privacy.current?.showModal()} className="min-h-12 shrink-0 font-bold underline underline-offset-4">
-          개인정보 처리 안내
-        </button>
+        <div className="flex shrink-0 gap-6">
+          <button type="button" onClick={() => privacy.current?.showModal()} className="min-h-12 font-bold underline underline-offset-4">
+            개인정보 처리 안내
+          </button>
+          <SourceLink className="inline-flex min-h-12 items-center font-bold">소스 코드</SourceLink>
+        </div>
       </footer>
       <PrivacyDialog ref={privacy} />
     </>

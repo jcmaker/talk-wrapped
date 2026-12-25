@@ -70,6 +70,13 @@
   transform: translateY(-0.3em);
 }
 
+/* 곧 앱이 갈아 끼울 정적 본문(src/prerender.tsx)은 웹 글꼴을 부르지 않는다. 공유 링크를 열 때 안 쓸 글꼴을 받지 않게 한다 */
+@media (scripting: enabled) {
+  .prerendered {
+    --display: sans-serif;
+  }
+}
+
 @keyframes stamp {
   from { opacity: 0; transform: rotate(-24deg) scale(2.4); }
   60% { opacity: 1; transform: rotate(-9deg) scale(0.94); }
