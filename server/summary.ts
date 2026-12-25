@@ -24,14 +24,14 @@ export const SOURCE_NAMES: Record<(typeof SOURCES)[number], string> = {
   from_other: '기타',
 }
 export const DEVICE_NAMES: Record<(typeof DEVICES)[number], string> = { device_android: 'Android', device_iphone: 'iPhone·iPad', device_pc: 'PC', device_other: '기타' }
-const REASON_NAMES: Record<(typeof REASONS)[number], string> = { format: '모르는 형식', file: '비었거나 깨진 파일', limit: '크기·시간 초과', crash: '예외' }
+export const REASON_NAMES: Record<(typeof REASONS)[number], string> = { format: '모르는 형식', file: '비었거나 깨진 파일', limit: '크기·시간 초과', crash: '예외' }
 
 export const add = (rows: Row[], ...events: string[]) => rows.reduce((s, r) => s + (events.includes(r.event) ? r.n : 0), 0)
-const num = (n: number) => n.toLocaleString('ko-KR')
-const percent = (n: number, of: number) => (n > 0 && n / of < 0.01 ? '1% 미만' : `${Math.round((n / of) * 100)}%`)
-const over = (n: number, of: number) => `${num(n)} ÷ ${num(of)}`
+export const num = (n: number) => n.toLocaleString('ko-KR')
+export const percent = (n: number, of: number) => (n > 0 && n / of < 0.01 ? '1% 미만' : `${Math.round((n / of) * 100)}%`)
+export const over = (n: number, of: number) => `${num(n)} ÷ ${num(of)}`
 
-const shift = (day: string, by: number) => new Date(Date.parse(day) + by * 86_400_000).toISOString().slice(0, 10)
+export const shift = (day: string, by: number) => new Date(Date.parse(day) + by * 86_400_000).toISOString().slice(0, 10)
 /** today를 포함한 최근 days일. days가 없으면 전부 */
 export const recent = (rows: Row[], today: string, days?: number) => (days ? rows.filter((r) => r.day > shift(today, -days) && r.day <= today) : rows)
 
@@ -39,8 +39,8 @@ export const recent = (rows: Row[], today: string, days?: number) => (days ? row
 const ranked = (rows: Row[], event: string, names: Record<string, string>) =>
   Object.entries(names).map(([key, name]) => ({ name, n: add(rows, `${event}:${key}`) })).filter((x) => x.n).toSorted((a, b) => b.n - a.n)
 
-/** all은 테스트 날짜를 뺄지 정한 뒤의 모든 날, days는 고른 기간. 없으면 전체를 보고 추이만 7일로 견준다 */
-export function summary(all: Row[], testDays: ReadonlySet<string>, without: boolean, today: string, days?: number): string {
+/** 맨 위에 둘 문장, 테스트 날짜 안내, 접어 둘 계산표. all은 테스트 날짜를 뺄지 정한 뒤의 모든 날, days는 고른 기간. 없으면 전체를 보고 추이만 7일로 견준다 */
+export function summary(all: Row[], testDays: ReadonlySet<string>, without: boolean, today: string, days?: number) {
   const rows = recent(all, today, days)
   const split = rows.filter((r) => r.day >= SPLIT_FROM)
   const sentences: string[] = []
@@ -107,10 +107,10 @@ export function summary(all: Row[], testDays: ReadonlySet<string>, without: bool
   const done = add(rows, 'analyze_done')
   const tested = [...testDays].filter((d) => rows.some((r) => r.day === d))
   const test = without ? '테스트 날짜는 뺐습니다.' : tested.length ? `테스트 날짜(${tested.join(', ')})가 들어 있습니다.` : '테스트 날짜는 없습니다.'
-  return `<h2>요약: ${days ? `최근 ${days}일` : '전체 기간'}</h2>
+  const callout = `<h2>요약: ${days ? `최근 ${days}일` : '전체 기간'}</h2>
 <ul>${[channel, ...sentences.slice(0, 2)].map((s) => `<li>${s}</li>`).join('')}</ul>
-<p>사람 수가 아니라 횟수로 계산했습니다. ${test} ‘${HOLD}’는 분모가 ${ENOUGH}보다 작아 ${EARLY.replace('이릅니다', '이르다는')} 뜻입니다.</p>
-<table class="summary"><tr><th>항목</th><th>값</th><th>셈</th></tr>
+<p class="note">‘${HOLD}’는 분모가 ${ENOUGH}보다 작아 ${EARLY.replace('이릅니다', '이르다는')} 뜻입니다.</p>`
+  const table = `<table class="summary"><tr><th>항목</th><th>값</th><th>셈</th></tr>
 ${group('단계별 전환', [
     rate('방문 → 분석 완료', done, add(rows, 'visit')),
     rate('분석 완료 → 내 파일 완주 *', add(split, 'story_end:file'), add(split, 'analyze_done')),
@@ -126,4 +126,5 @@ ${group('유입', [...sources.slice(0, 3).map((x) => rate(`${x.name} *`, x.n, kn
 ${group(`추이: 최근 ${span}일과 직전 ${span}일(오늘은 아직 끝나지 않았습니다)`, trends)}</table>
 <p>* 나눠 세기 시작한 ${SPLIT_FROM}부터의 숫자만 씁니다. ‘올리려던 시도’는 선택 취소, 분석 완료, 분석 실패를 더한 것입니다. 저장과 링크 만들기에는 샘플이나 받은 링크에서 한 것도 들어 있어 100%를 넘을 수 있습니다.</p>
 <p>지금은 알 수 없는 것: 사람 수, 유입 경로별 완주와 저장, 기기별 분석 완료와 실패. 이 조합은 저장하지 않습니다.</p>`
+  return { callout, test, table }
 }

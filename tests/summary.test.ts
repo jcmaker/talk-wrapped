@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { page } from '../server/stats.ts'
-import { recent, type Row, summary } from '../server/summary.ts'
+import { recent, type Row, summary as parts } from '../server/summary.ts'
+
+const summary = (...args: Parameters<typeof parts>) => Object.values(parts(...args)).join('\n')
 
 const rows = (days: Record<string, Record<string, number>>): Row[] =>
   Object.entries(days).toSorted(([a], [b]) => (a < b ? 1 : -1)).flatMap(([day, o]) => Object.entries(o).map(([event, n]) => ({ day, event, n })))
@@ -51,7 +53,7 @@ test('표본이 적거나 비어 있으면 비율 대신 이르다고 적고, �
     expect(html).not.toMatch(/<td>[+-]?\d+%|NaN|Infinity|undefined/)
   }
   const html = page(few, NONE, false, Date.parse('2026-12-26T03:00:00Z'))
-  expect(html).toContain('<th>GeekNews</th><td>9</td><td>3</td><td>보류</td>')
+  expect(html).toContain('<td>9</td><td>3</td><td><span class="hold">보류</span> <small>3 ÷ 9</small></td>')
 })
 
 test('기간을 고르면 오늘을 포함한 그 날수만 본다', () => {
@@ -61,7 +63,39 @@ test('기간을 고르면 오늘을 포함한 그 날수만 본다', () => {
   const html = page(BUSY, new Set(['2027-01-07']), false, Date.parse('2027-01-13T03:00:00Z'), 7)
   expect(html).toContain('요약: 최근 7일')
   expect(html).toContain('테스트 날짜(2027-01-07)가 들어 있습니다.')
-  expect(html).toContain('<b>최근 7일</b> · <a href="?days=30">')
+  expect(html).toContain('<b aria-current="page">최근 7일</b><a href="?days=30">')
   expect(html).toContain('<a href="?format=csv&amp;days=7">')
   expect(html).not.toContain('<th>2026-12-25')
+})
+
+test('증감은 직전 기간이 온전하고 충분하고 테스트 날짜가 끼지 않을 때만 적는다', () => {
+  const steady = (before: number, after: number) => rows(Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`2027-01-${String(i + 1).padStart(2, '0')}`, { visit: i < 7 ? before : after }])))
+  const at = (data: Row[], tests = NONE, period: number | undefined = 7) => page(data, tests, false, Date.parse('2027-01-14T03:00:00Z'), period)
+  expect(at(steady(10, 12))).toContain('+20% <small>직전 7일 70</small>')
+  expect(at(steady(10, 5))).toContain('−50% <small>직전 7일 70</small>')
+  const none = [at(steady(2, 9)), at(steady(10, 12), new Set(['2027-01-03'])), at(steady(10, 12).filter((r) => r.day > '2027-01-01')), page(steady(10, 12), NONE, false, Date.parse('2027-01-14T03:00:00Z'))]
+  for (const html of none) expect(html).not.toContain('<small>직전')
+})
+
+test('그래프는 테스트 날짜에 빗금, 오늘에 점선을 두고 빈 날도 자리를 남긴다', () => {
+  const data = rows({ '2026-12-25': { visit: 47, analyze_done: 9 }, '2026-12-28': { visit: 8 } })
+  const html = page(data, new Set(['2026-12-25']), false, Date.parse('2026-12-28T03:00:00Z'))
+  expect(html.match(/<rect class="[va] test" fill="url\(#test-[va]\)" x="12.5%"/g)).toHaveLength(2)
+  expect(html.match(/<rect class="v now" x="87.5%"/g)).toHaveLength(1)
+  for (const has of ['>12/26</text>', '>12/27</text>', '>테스트</text>', '>오늘</text>', '가장 큰 값은 12/25의 47회']) expect(html).toContain(has)
+  expect(html).not.toMatch(/ style=|<style|<script|NaN|Infinity|undefined/)
+  const without = page(rows({ '2026-12-24': { visit: 3 }, '2026-12-28': { visit: 8 } }), new Set(['2026-12-25']), true, Date.parse('2026-12-28T03:00:00Z'))
+  expect(without).toContain('>뺀 날</text><text x="30%" y="208">-</text>') // 0회로 읽히지 않는다
+  const empty = page([], NONE, false, Date.parse('2026-12-28T03:00:00Z'))
+  expect(empty).toContain('기록이 없습니다')
+  expect(empty).not.toMatch(/class="chart|NaN|Infinity|undefined/)
+})
+
+test('유입 경로는 방문이 많은 순이고, 0회인 경로는 접어 둔다', () => {
+  const html = page(BUSY, NONE, false, Date.parse('2027-01-14T03:00:00Z'))
+  const table = html.split('<table class="sources">')[1]!.split('</table>')[0]!
+  expect([...table.matchAll(/<tr><th>(.*?)<\/th><td class="bar">/g)].map((m) => m[1])).toEqual(['GeekNews', '메신저', '직접·알 수 없음', 'Threads'])
+  expect(table).toContain('<td>30% <small>30 ÷ 100</small></td>')
+  expect(table).toContain('보류</span> <small>19 ÷ 19</small>')
+  expect(html).toContain('0회인 경로 7개</summary>')
 })
