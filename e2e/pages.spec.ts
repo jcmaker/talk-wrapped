@@ -45,6 +45,81 @@ test('파일이 안 보이면 지금 기기의 도움말로 가고, 틀렸으면
   await expect(page).toHaveURL(new RegExp(`#${other}-find$`))
 })
 
+test('iPhone에서는 파일 화면을 열기 전에 묻고, 고르지 않고 닫으면 다음 행동을 알려 준다(docs/adr/0024)', async ({ page, context }, info) => {
+  test.skip(info.project.name !== 'iphone', '다른 기기는 아래 테스트에서 본다')
+  const sent: string[] = []
+  await context.route('**/e', (route) => {
+    sent.push(route.request().postData() ?? '')
+    return route.fulfill({ status: 204 })
+  })
+  let choosers = 0
+  page.on('filechooser', () => choosers++)
+  await page.goto('/')
+  const button = page.getByRole('button', { name: '대화 파일 고르기' })
+  const before = page.getByRole('dialog', { name: '대화를 먼저 내보내셨나요?' })
+  const after = page.getByRole('dialog', { name: '파일을 못 찾으셨나요?' })
+
+  // 키보드로 열면 초점이 창 안으로 들어가고, Esc로 닫으면 누른 버튼으로 돌아온다
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await expect(before).toBeVisible()
+  await expect(before.getByRole('button', { name: '닫기' })).toBeFocused()
+  await axe(page)
+  expect(await before.textContent()).not.toMatch(/카카오톡|카톡|kakaotalk/i) // docs/adr/0017
+  await page.keyboard.press('Escape')
+  await expect(before).toBeHidden()
+  await expect(button).toBeFocused()
+  expect(choosers).toBe(0)
+
+  // 내보내는 법으로 가면 iPhone 순서가 보인다
+  await button.click()
+  await before.getByRole('link', { name: '내보내는 법 보기' }).click()
+  await expect(before).toBeHidden()
+  await expect(page.locator('#export')).toBeInViewport()
+  await expect(page.getByRole('tab', { name: 'iPhone' })).toHaveAttribute('aria-selected', 'true')
+
+  // 파일이 있다고 하면 그 누름에서 바로 파일 화면이 열린다. 꺼낸 다음의 버튼은 묻지 않는다
+  await button.click()
+  await Promise.all([page.waitForEvent('filechooser'), before.getByRole('button', { name: '파일이 있어요. 고르기' }).click()])
+  await expect(before).toBeHidden()
+  await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '꺼낸 파일 고르기' }).click()])
+  await expect(before).toBeHidden()
+
+  // 고르지 않고 닫았다. 테스트용 WebKit은 창을 닫을 수 없어 브라우저가 내는 것과 같은 이벤트를 쓴다
+  await page.locator('input[type=file]').dispatchEvent('cancel', { bubbles: true })
+  await expect(after).toBeVisible()
+  await expect(after.getByRole('listitem')).toHaveCount(3)
+  await axe(page)
+  expect(await after.textContent()).not.toMatch(/카카오톡|카톡|kakaotalk/i)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await expect(after.getByRole('link', { name: '파일 찾는 법 더 보기' })).toHaveAttribute('href', '/guide#iphone-find')
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), after.getByRole('button', { name: '다시 고르기' }).click()])
+  await expect(after).toBeHidden()
+  expect(sent).toEqual(['visit from_direct device_iphone', 'pick_cancel device_iphone']) // 새로 보내는 것이 없다
+  expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie])).toEqual([0, 0, ''])
+
+  // 실패 화면은 iPhone의 다음 행동을 말하고, 여기서도 닫으면 알려 준다
+  await chooser.setFiles({ name: 'a.zip', mimeType: 'application/zip', buffer: Buffer.from('504b0506'.padEnd(44, '0'), 'hex') })
+  await expect(page.getByRole('heading', { name: '압축 파일을 못 열었어요' })).toBeVisible()
+  await expect(page.getByText('풀지 말고 그대로 골라 주세요')).toBeVisible()
+  await axe(page)
+  await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: '다시 고르기' }).click()])
+  await page.locator('input[type=file]').dispatchEvent('cancel', { bubbles: true })
+  await expect(after.getByRole('link', { name: '내보내는 법 보기' })).toHaveAttribute('href', '/guide#iphone')
+  await page.keyboard.press('Escape')
+  await expect(after).toBeHidden()
+})
+
+test('iPhone이 아니거나 창을 모르는 옛 iPhone이면 누르자마자 파일 화면이 열린다', async ({ page }, info) => {
+  // HTMLDialogElement가 없는 옛 Safari
+  if (info.project.name === 'iphone') await page.addInitScript(() => Reflect.deleteProperty(window, 'HTMLDialogElement'))
+  await page.goto('/')
+  for (const name of ['대화 파일 고르기', '꺼낸 파일 고르기']) await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name }).click()])
+  await page.locator('input[type=file]').dispatchEvent('cancel', { bubbles: true })
+  await expect(page.locator('dialog', { hasText: '내보내는 법 보기' })).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
 test('자바스크립트가 없어도 홈 본문이 보이고, 켰을 때와 글이 같다', async ({ page, browser, baseURL }) => {
   const read = (p: Page) => p.locator('#root main').evaluate((el) => el.textContent)
   await page.goto('/')
@@ -169,6 +244,7 @@ test('유입 경로·기기·안내 열람·선택 취소는 고정된 이름으
   } else await page.locator('input[type=file]').first().dispatchEvent('cancel', { bubbles: true })
   const cancel = `pick_cancel ${deviceName()}`
   await expect.poll(() => bodies).toEqual([visit, cancel])
+  if (deviceName() === 'device_iphone') await page.getByRole('dialog').getByRole('button', { name: '닫기' }).click()
 
   await page.getByRole('link', { name: '모든 기기 안내와 자주 묻는 질문' }).click()
   await expect.poll(() => bodies).toEqual([visit, cancel, 'guide_open'])

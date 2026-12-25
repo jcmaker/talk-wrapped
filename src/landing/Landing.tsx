@@ -28,7 +28,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export default function Landing({ onFiles, onSample }: LandingProps) {
-  const { picker, open } = useFilePicker(onFiles)
+  const { picker, open, askFirst } = useFilePicker(onFiles, '#export')
   const privacy = useRef<HTMLDialogElement>(null)
   const inApp = detectInApp(navigator.userAgent)
 
@@ -53,7 +53,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
             <div className="pt-3">
               <p className="text-lg leading-snug font-bold lg:text-2xl">메신저 대화 파일을 넣으면, 누가 제일 떠들었는지 장부로 나옵니다.</p>
               <div className="mt-4 grid gap-2 lg:mt-8">
-                <Button look="accent" className="min-h-14 text-lg" onClick={open}>
+                <Button look="accent" className="min-h-14 text-lg" onClick={askFirst}>
                   대화 파일 고르기
                 </Button>
                 <Button look="line" onClick={onSample}>
