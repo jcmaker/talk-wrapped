@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react'
 import { Button } from '../ui/Button.tsx'
+import { GitHubMark } from '../ui/icons.tsx'
 import { SourceLink } from '../ui/SourceLink.tsx'
 import { Stamp } from '../ui/Stamp.tsx'
 import { ExportGuide } from './ExportGuide.tsx'
@@ -187,11 +188,13 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
       </main>
       <footer className={`tone-night ${PLATE} pt-6 pb-[max(2rem,env(safe-area-inset-bottom))] text-sm lg:flex lg:items-center lg:justify-between`}>
         <p>카카오와 무관한 비공식 서비스입니다.</p>
-        <div className="flex shrink-0 gap-6">
+        <div className="flex shrink-0 gap-3">
           <button type="button" onClick={() => privacy.current?.showModal()} className="min-h-12 font-bold underline underline-offset-4">
             개인정보 처리 안내
           </button>
-          <SourceLink className="inline-flex min-h-12 items-center font-bold">소스 코드</SourceLink>
+          <SourceLink className="inline-flex size-12 items-center justify-center">
+            <GitHubMark />
+          </SourceLink>
         </div>
       </footer>
       <PrivacyDialog ref={privacy} />
