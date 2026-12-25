@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { cancelled, deviceOf, sourceOf, taggedSource, visit } from '../src/visit.ts'
+import { cancelled, deviceOf, handedOrigin, sourceOf, taggedSource, visit } from '../src/visit.ts'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)'
 const SAFARI = `${IPHONE} Version/18.5 Mobile/15E148 Safari/604.1`
@@ -63,6 +63,11 @@ test('홍보 표시는 목록에 있는 것만 받고, 톡방 주소는 PC에서
   for (const name of ['instagram', 'threads', 'geeknews', 'disquiet', 'blog', 'github']) expect(taggedSource(name, 'device_pc')).toBe(`from_${name}`)
   expect(['device_android', 'device_iphone', 'device_other', 'device_pc'].map((d) => taggedSource('talk', d as 'device_pc'))).toEqual(['from_messenger', 'from_messenger', 'from_messenger', 'from_messenger_pc'])
   for (const bad of ['', 'TALK', 'talk&x=1', 'search', 'direct', '김민준', 'constructor', '__proto__']) expect(taggedSource(bad, 'device_pc'), bad).toBeNull()
+})
+
+test('넘겨받은 유입 경로는 목록에 있는 이름만 쓴다', () => {
+  for (const name of ['messenger', 'messenger_pc', 'instagram', 'direct', 'none']) expect(handedOrigin(name)).toBe(`from_${name}`)
+  for (const bad of ['', 'talk', 'from_messenger', 'messenger ', '김민준', 'constructor']) expect(handedOrigin(bad), bad).toBeNull()
 })
 
 test('사이트 안에서 옮겨 온 방문에는 구간을 붙이지 않는다', () => {

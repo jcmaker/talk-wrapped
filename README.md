@@ -35,7 +35,7 @@
 |---|---|
 | 다른 출처로 못 보낸다. 원문을 읽는 Worker는 같은 출처로도 못 보낸다 | [`Caddyfile`](Caddyfile)의 `connect-src` |
 | 정해진 이벤트 이름만 보낸다. 방문에는 유입 경로와 기기 구간이, 파일 선택 취소에는 기기 구간이, 끝까지 본 스토리에는 내 파일·샘플·공유 링크 중 하나가 붙는다. 분석을 마쳤을 때는 파일 형식과 인원·메시지 수 구간, 유입 경로가, 실패했을 때는 고정된 원인 이름 넷 중 하나가 붙는다 | [`src/events.ts`](src/events.ts) |
-| 유입 경로와 기기는 브라우저 안에서 구간 이름으로 바꾼다. 홍보 주소의 `#from=` 표시도 목록에 있는 것만 받고 바로 지운다. 앞 페이지 주소와 User-Agent는 본문에 담지 않는다 | [`src/visit.ts`](src/visit.ts) |
+| 유입 경로와 기기는 브라우저 안에서 구간 이름으로 바꾼다. 홍보 주소의 `#from=` 표시와 다른 브라우저로 옮길 때의 `#via=` 표시도 목록에 있는 것만 받고 바로 지운다. 앞 페이지 주소와 User-Agent는 본문에 담지 않는다 | [`src/visit.ts`](src/visit.ts) |
 | 서버는 목록에 없는 값을 버리고 하루 합계만 저장한다 | [`server/counter.ts`](server/counter.ts) |
 | 위의 것을 CI가 매번 검사한다 | [`e2e/app.spec.ts`](e2e/app.spec.ts), [`e2e/pages.spec.ts`](e2e/pages.spec.ts), [`e2e/privacy.spec.ts`](e2e/privacy.spec.ts) |
 

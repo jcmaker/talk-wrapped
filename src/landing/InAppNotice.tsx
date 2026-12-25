@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '../ui/Button.tsx'
+import { handoffUrl } from '../visit.ts'
 import { kakaoExternalUrl, type InApp } from './inApp.ts'
 
 export const NAMES: Record<InApp, string> = { kakaotalk: '카카오톡', instagram: '인스타그램', facebook: '페이스북', line: '라인', naver: '네이버 앱', other: '이 앱' }
@@ -8,7 +9,7 @@ function Manual() {
   const [copied, setCopied] = useState<boolean | null>(null)
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(location.href)
+      await navigator.clipboard.writeText(handoffUrl())
       setCopied(true)
     } catch {
       setCopied(false)
@@ -25,7 +26,7 @@ function Manual() {
         {copied === false && '복사가 막혀 있어요. 아래 주소를 길게 눌러 주세요.'}
       </output>
       {copied === false && (
-        <input readOnly value={location.href} aria-label="이 페이지 주소" onFocus={(e) => e.target.select()} className="block min-h-12 w-full border-2 border-on-accent px-3 text-base" />
+        <input readOnly value={handoffUrl()} aria-label="이 페이지 주소" onFocus={(e) => e.target.select()} className="block min-h-12 w-full border-2 border-on-accent px-3 text-base" />
       )}
     </>
   )
@@ -38,7 +39,7 @@ export function InAppNotice({ app }: { app: InApp }) {
       <p className="text-sm font-bold">{NAMES[app]} 안에서는 파일 고르기가 안 될 수 있어요.</p>
       {app === 'kakaotalk' ? (
         <>
-          <Button className="mt-2 w-full bg-on-accent! text-accent! sm:w-auto" onClick={() => location.assign(kakaoExternalUrl(location.href))}>
+          <Button className="mt-2 w-full bg-on-accent! text-accent! sm:w-auto" onClick={() => location.assign(kakaoExternalUrl(handoffUrl()))}>
             다른 브라우저로 열기
           </Button>
           <details>

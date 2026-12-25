@@ -1,7 +1,8 @@
-import type { Cancelled, DEVICES, ORIGINS, SOURCES, Visit } from './events.ts'
+import { type Cancelled, type DEVICES, ORIGINS, type SOURCES, type Visit } from './events.ts'
 import { detectInApp, guessDevice } from './landing/inApp.ts'
 
 type Source = (typeof SOURCES)[number]
+type Origin = (typeof ORIGINS)[number]
 type Device = (typeof DEVICES)[number]
 
 /** 앞 페이지의 호스트 → 구간. Android 앱은 Referer에 `android-app://패키지`를 준다 */
@@ -26,18 +27,26 @@ const TAGS = new Map<string, Source>([
   ['blog', 'from_blog'],
   ['github', 'from_github'],
 ])
-const TAG = '#from='
 let tag = ''
+/** 인앱 브라우저가 `/#via=…`로 넘겨준 유입 경로. 방문은 그쪽에서 이미 셌다 */
+let via = ''
 /** 이 페이지의 유입 경로. 분석 완료에 붙인다. 메모리에만 있으므로 페이지를 떠나면 사라진다 */
-let origin: (typeof ORIGINS)[number] = 'from_none'
+let origin: Origin = 'from_none'
 export const cameFrom = () => origin
 
 /** 주소의 표시를 읽고 바로 지운다. 주소창의 주소를 다시 공유해도 채널이 따라가지 않는다. 공유 링크(#r=)는 건드리지 않는다 */
 export function takeTag() {
-  if (!location.hash.startsWith(TAG)) return
-  tag = location.hash.slice(TAG.length)
+  const [, kind, value = ''] = /^#(from|via)=(.*)$/.exec(location.hash) ?? []
+  if (!kind) return
+  if (kind === 'from') tag = value
+  else via = value
   history.replaceState(history.state, '', location.pathname + location.search)
 }
+
+/** 다른 브라우저로 옮겨 갈 때 여는 주소. 첫 화면 주소에 유입 경로 이름만 붙인다. 지금 주소를 쓰지 않으므로 결과(#r=)는 실리지 않는다 */
+export const handoffUrl = (site = location.origin) => `${site}/#via=${origin.slice('from_'.length)}`
+/** 넘겨받은 이름. 목록에 없으면 null */
+export const handedOrigin = (value: string): Origin | null => ORIGINS.find((o) => o === `from_${value}`) ?? null
 
 /** 목록에 없는 표시면 null. 톡방에 올린 주소를 PC에서 열면 따로 센다. PC 메신저는 앞 페이지도 앱 이름도 주지 않아 이 표시로만 안다 */
 export function taggedSource(value: string, device: Device): Source | null {
@@ -73,8 +82,13 @@ export function deviceOf(ua: string, maxTouchPoints: number): Device {
 }
 const here = () => deviceOf(navigator.userAgent, navigator.maxTouchPoints)
 
-/** 첫 화면 방문. 주소의 표시가 있으면 그것만 본다. 사이트 안에서 옮겨 왔거나 다시 연 것은 유입이 아니므로 구간 없이 횟수만 센다 */
+/** 첫 화면 방문. 주소의 표시가 있으면 그것만 본다. 사이트 안에서 옮겨 왔거나, 인앱 브라우저에서 넘어왔거나, 다시 연 것은 유입이 아니므로 구간 없이 횟수만 센다 */
 export function visit(): Visit {
+  const handed = handedOrigin(via)
+  if (handed) {
+    origin = handed // 분석 완료에만 쓴다. 방문의 유입 경로로 또 더하면 한 사람이 두 번 세어진다
+    return 'visit'
+  }
   const device = here()
   const tagged = taggedSource(tag, device)
   if (tagged) return `visit ${(origin = tagged)} ${device}`

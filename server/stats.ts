@@ -73,7 +73,7 @@ ${days.filter((d) => d >= SPLIT_FROM).map((d) => `<tr><th>${d}</th>${ends(since.
 <table><tr><th>유입 경로</th><th>방문</th><th>분석 완료</th><th>방문 대비</th></tr>
 ${Object.entries(SOURCE_NAMES).map(([key, name]) => `<tr><th>${name}</th><td>${count(since, [`visit:${key}`])}</td><td>${count(since, [`analyze_done:${key}`])}</td>${ratio(add(since, `analyze_done:${key}`), add(since, `visit:${key}`))}</tr>`).join('\n')}
 <tr><th>경로 없음</th><td>-</td><td>${count(since, ['analyze_done:from_none'])}</td><td>-</td></tr></table>
-<p>‘경로 없음’은 공유 링크로 들어왔거나, 안내 페이지에서 돌아왔거나, 페이지를 다시 연 뒤의 분석입니다. 메신저에서 다른 브라우저로 옮겨 연 사람의 분석은 ‘직접·알 수 없음’에 들어갑니다. 그래서 채널별 비율은 실제보다 낮게 나옵니다.</p>
+<p>‘경로 없음’은 공유 링크로 들어왔거나, 안내 페이지에서 돌아왔거나, 페이지를 다시 연 뒤의 분석입니다. 앱 안의 안내로 다른 브라우저에 옮겨 연 사람의 분석은 원래 경로에 들어갑니다. 앱 자체의 메뉴로 옮기면 ‘직접·알 수 없음’에 들어갑니다. 그래서 채널별 비율은 실제보다 조금 낮을 수 있습니다.</p>
 <table><tr><th>기기</th><th>방문</th><th>파일 선택 취소</th></tr>
 ${Object.entries(DEVICE_NAMES).map(([key, name]) => `<tr><th>${name}</th><td>${count(since, [`visit:${key}`])}</td><td>${count(since, [`pick_cancel:${key}`])}</td></tr>`).join('\n')}</table>
 <p>${link('CSV', { format: 'csv' })} · ${link('JSON', { format: 'json' })}</p></html>`
@@ -86,4 +86,4 @@ table{width:100%;border-collapse:collapse;margin-bottom:1.5rem;font-size:.875rem
 th,td{padding:.4rem .15rem;border-bottom:1px solid #bbb;text-align:right;white-space:nowrap}
 th:first-child{text-align:left}
 .summary th,.summary td{white-space:normal}.summary td:last-child{white-space:nowrap}
-@media(max-width:30rem){table{font-size:.75rem}}`
+@media(max-width:30rem){body{padding:1rem .75rem}table{font-size:.75rem}th,td{padding:.4rem .08rem}}`
