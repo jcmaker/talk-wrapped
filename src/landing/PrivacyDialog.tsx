@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { Button } from '../ui/Button.tsx'
+import { TitledDialog } from '../ui/TitledDialog.tsx'
 
 const ITEMS = [
   ['세는 것', '방문과 기능 사용 횟수만 익명으로 셉니다. 대화 내용·이름·파일은 보내지 않습니다.'],
@@ -16,20 +16,7 @@ const ITEMS = [
 /** ref.current.showModal()로 연다 */
 export function PrivacyDialog({ ref }: { ref: RefObject<HTMLDialogElement | null> }) {
   return (
-    <dialog
-      ref={ref}
-      aria-labelledby="privacy-title"
-      className="tone-blue m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overscroll-contain border-4 border-fg bg-bg p-5 text-fg backdrop:bg-ink/80 sm:p-8"
-    >
-      {/* 닫기가 맨 위에 있어야 열 때 초점 때문에 아래로 밀려 내려가지 않는다 */}
-      <div className="ledger-total flex items-center justify-between gap-3 pb-3">
-        <h2 id="privacy-title" className="text-2xl font-extrabold sm:text-3xl">
-          개인정보 처리 안내
-        </h2>
-        <Button className="shrink-0" onClick={() => ref.current?.close()}>
-          닫기
-        </Button>
-      </div>
+    <TitledDialog ref={ref} title="개인정보 처리 안내">
       <dl>
         {ITEMS.map(([term, desc]) => (
           <div key={term} className="border-b-2 border-dotted border-fg py-3 sm:grid sm:grid-cols-[7rem_1fr]">
@@ -38,6 +25,6 @@ export function PrivacyDialog({ ref }: { ref: RefObject<HTMLDialogElement | null
           </div>
         ))}
       </dl>
-    </dialog>
+    </TitledDialog>
   )
 }

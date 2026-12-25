@@ -68,8 +68,17 @@ const COPY: Record<ErrorScreenProps['code'], { title: string; why: string; next:
   },
 }
 
+/** iPhone에서 내보낸 사람의 다음 행동. 첨부 파일이 zip인지 .txt인지는 앱 버전마다 다를 수 있어 둘 다 적는다(docs/adr/0024) */
+const IPHONE_NEXT: Partial<Record<ErrorScreenProps['code'], string>> = {
+  empty: '메일로 받은 파일이면 첨부 파일을 길게 눌러 ‘파일 앱에 저장’을 다시 한 뒤 골라 주세요. 그래도 같으면 메신저에서 다시 내보내 주세요.',
+  'unknown-format': '메신저에서 내보낸 파일이 맞는지 봐 주세요. 압축 파일(.zip)이든 .txt든 고치지 않고 그대로 고르면 됩니다. 아니라면 아래 순서로 다시 내보내 주세요.',
+  'bad-zip': '메일로 받은 파일이면 첨부 파일을 다시 저장해, 풀지 말고 그대로 골라 주세요. 그래도 안 되면 파일 앱에서 압축 파일을 눌러 풀고, 생긴 폴더 안의 .txt를 모두 골라 주세요.',
+  'too-large': '한 톡방의 파일만 골랐는지 확인하고, 사진과 동영상이 없는 ‘텍스트 메시지만 보내기’로 다시 내보내 주세요.',
+}
+
 export function ErrorScreen({ code, onFiles, onHome }: ErrorScreenProps) {
-  const { title, why, next } = COPY[code]
+  const { title, why } = COPY[code]
+  const next = (thisDevice() === 'iphone' && IPHONE_NEXT[code]) || COPY[code].next
   const isLink = code === 'link-broken' || code === 'link-version'
   const inApp = detectInApp(navigator.userAgent)
   const heading = useRef<HTMLHeadingElement>(null)
