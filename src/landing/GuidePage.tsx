@@ -2,6 +2,33 @@ import { GitHubMark, StepText } from '../ui/icons.tsx'
 import { SourceLink } from '../ui/SourceLink.tsx'
 import { SOURCE_NOTE } from './faq.ts'
 import { GUIDES } from './guides.ts'
+import { FILE_HELP, fileHelpHref, type Device } from './inApp.ts'
+
+/** 휴대폰에서 파일을 못 찾을 때. 근거와 확인 수준은 docs/adr/0020. 메신저 이름이 들어가므로 홈에는 쓰지 않는다 */
+const FIND: Partial<Record<Device, { other: Device; tips: string[] }>> = {
+  android: {
+    other: 'iphone',
+    tips: [
+      '파일 이름은 보통 ‘KakaoTalkChats.txt’입니다. 파일 선택 창에 검색이 보이면 ‘KakaoTalk’으로 찾아 보세요.',
+      '‘최근’에 없으면 ‘다운로드’를 여세요. 안 보이면 메뉴(≡) 안에 있는지 봐 주세요.',
+      '메일에서 첨부 파일을 열어 보기만 하면 저장되지 않을 수 있습니다. 다운로드나 저장을 눌러 주세요.',
+      '드라이브에 저장했다면 ‘다운로드’에는 없습니다. 파일 선택 창에 드라이브가 보이면 거기서 고르세요.',
+      '메일을 쓰기 어려우면 ‘모든 메시지 내부저장소에 저장’도 있습니다. 사진과 동영상까지 저장해 용량이 큽니다. 저장한 뒤 화면에 위치가 나오면 적어 두세요. 내장 저장공간에 KakaoTalk → Chats 폴더가 보이면 그 안도 봐 주세요.',
+      'PC에서 올리려면 PC에서 그 메일을 열어 첨부 파일을 받고, PC 브라우저로 talkwrapped.com을 여세요.',
+    ],
+  },
+  iphone: {
+    other: 'android',
+    tips: [
+      '‘최근 항목’은 최근에 연 파일을 보여 줍니다. 방금 저장한 파일이 없으면 ‘둘러보기’를 누르고 저장한 폴더를 여세요.',
+      '어디에 저장했는지 모르겠으면 ‘나의 iPhone’과 ‘iCloud Drive’, 그 안의 ‘다운로드’ 폴더를 차례로 봐 주세요.',
+      '파일 이름은 앱 버전마다 다를 수 있습니다. ‘Talk’로 검색해 보고, 없으면 메일에 보이는 첨부 파일 이름으로 찾아 주세요.',
+      'Mail이 아닌 메일 앱에서는 첨부 파일을 연 뒤 공유 버튼에 ‘파일에 저장’이 있는지 봐 주세요.',
+      '메일을 쓰기 어려우면 ‘모든 메시지 도큐멘트로 저장하기’도 있습니다. iPhone에 압축 파일로 저장됩니다. ‘둘러보기’ → ‘나의 iPhone’에 카카오톡 폴더가 보이면 그 안의 .zip을 풀지 말고 고르세요. 사진과 동영상까지 들어가서 500MB를 넘으면 열 수 없습니다.',
+      'PC에서 올리려면 PC에서 그 메일을 열어 첨부 파일을 받고, PC 브라우저로 talkwrapped.com을 여세요.',
+    ],
+  },
+}
 
 const FAQ = [
   ['대화를 내보내면 상대방에게 알림이 가나요?', '카카오 공식 도움말에는 알림이 가는지 적혀 있지 않아, 저희도 단정하지 않습니다. Talk Wrapped는 톡방에 아무것도 보내지 않습니다.'],
@@ -29,7 +56,7 @@ export function GuidePage() {
           카카오톡 대화 <br />
           내보내는 법
         </h1>
-        <p className="mt-5 max-w-3xl text-lg">카카오톡에서 내보낸 대화 파일을 지원합니다. 쓰는 기기를 고르고 세 단계만 따라오세요. 메뉴 이름은 카카오 고객센터 도움말을 따랐습니다.</p>
+        <p className="mt-5 max-w-3xl text-lg">카카오톡에서 내보낸 대화 파일을 지원합니다. 쓰는 기기를 고르고 순서대로 따라오세요. 카카오톡 메뉴 이름은 카카오 고객센터 도움말을 따랐습니다.</p>
         <nav aria-label="기기 고르기" className="mt-5 grid max-w-3xl grid-cols-4 border-2 border-fg text-center">
           {GUIDES.map((g) => (
             <a key={g.id} href={`#${g.id}`} className="flex min-h-12 items-center justify-center font-bold underline underline-offset-4">
@@ -56,6 +83,7 @@ export function GuidePage() {
                 ))}
               </ol>
               <p className="mt-4">{g.note}</p>
+              <FindFile device={g.id} />
             </section>
           ))}
         </div>
@@ -91,7 +119,15 @@ export function GuidePage() {
             <a href="https://cs.kakao.com/helps_html/1073209354?locale=ko" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">
               카카오 고객센터 ‘대화 내용을 저장하고 싶어요’
             </a>{' '}
-            (2026년 12월 25일 확인)
+            (2026년 12월 25일 확인). iPhone에서 저장하고 찾는 법은 Apple의{' '}
+            <a href="https://support.apple.com/ko-kr/guide/iphone/iph7fe7a50a7/ios" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">
+              첨부 파일 다운로드하기
+            </a>
+            와{' '}
+            <a href="https://support.apple.com/ko-kr/102570" rel="noreferrer" className="inline-flex min-h-12 items-center underline underline-offset-4">
+              파일 찾기
+            </a>{' '}
+            도움말을 따랐습니다. 공식 도움말에 없는 파일 이름과 폴더는 공개된 자료를 대조해 적었으니 다를 수 있습니다.
           </p>
         </section>
       </main>
@@ -102,5 +138,27 @@ export function GuidePage() {
         </SourceLink>
       </footer>
     </>
+  )
+}
+
+function FindFile({ device }: { device: Device }) {
+  const find = FIND[device]
+  if (!find) return null
+  return (
+    <section id={fileHelpHref(device).split('#')[1]} aria-labelledby={`${device}-find-title`} className="mt-8 border-t-4 border-fg pt-5">
+      <h3 id={`${device}-find-title`} className="text-2xl font-bold">
+        {FILE_HELP}
+      </h3>
+      <ul className="mt-2">
+        {find.tips.map((tip) => (
+          <li key={tip} className="border-b-2 border-dotted border-fg py-3">
+            {tip}
+          </li>
+        ))}
+      </ul>
+      <a href={fileHelpHref(find.other)} className="inline-flex min-h-12 items-center font-bold underline underline-offset-4">
+        {GUIDES.find((g) => g.id === find.other)!.label} 도움말 보기
+      </a>
+    </section>
   )
 }

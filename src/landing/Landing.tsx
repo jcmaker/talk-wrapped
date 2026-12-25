@@ -7,7 +7,7 @@ import { ExportGuide } from './ExportGuide.tsx'
 import { FAQ, SOURCE_NOTE } from './faq.ts'
 import { InAppNotice } from './InAppNotice.tsx'
 import { PrivacyDialog } from './PrivacyDialog.tsx'
-import { detectInApp } from './inApp.ts'
+import { detectInApp, FILE_HELP, fileHelpHref, thisDevice } from './inApp.ts'
 import { useFilePicker } from './useFilePicker.tsx'
 
 export interface LandingProps {
@@ -61,9 +61,14 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
                 </Button>
               </div>
               <p className="mt-3 font-bold">내 대화는 기기 밖으로 나가지 않아요</p>
-              <a href="#export" className="inline-flex min-h-12 items-center underline underline-offset-4">
-                파일이 아직 없다면, 꺼내는 법
-              </a>
+              <p className="flex justify-between gap-x-4 lg:justify-start">
+                <a href="#export" className="inline-flex min-h-12 items-center underline underline-offset-4">
+                  파일 꺼내는 법
+                </a>
+                <a href={fileHelpHref(thisDevice())} className="inline-flex min-h-12 items-center underline underline-offset-4">
+                  {FILE_HELP}
+                </a>
+              </p>
             </div>
           </div>
         </section>

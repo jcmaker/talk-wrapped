@@ -64,7 +64,7 @@ assert.equal(h(guide, 'content-security-policy'), csp)
 assert(!/<script/.test(guide.body), '안내 페이지에 스크립트가 있음')
 for (const [name, page, path, needs] of [
   ['홈', html, '/', ['세 단계면', '대화가 서버로 가나요?', 'AI에 대화를 올리나요?', '카카오와 무관한 비공식 서비스']],
-  ['안내', guide.body, '/guide', ['대화내용 내보내기', 'Ctrl+S', '대화 내용 관리', '카카오와 무관한 비공식 서비스']],
+  ['안내', guide.body, '/guide', ['대화내용 내보내기', 'Ctrl+S', '대화 내용 관리', 'KakaoTalkChats.txt', '카카오와 무관한 비공식 서비스']],
 ]) {
   assert.equal(page.match(/<h1/g)?.length, 1, `${name}: h1이 하나가 아님`)
   for (const need of needs) assert(text(page).includes(need), `${name}: 본문에 "${need}" 없음`)
@@ -73,7 +73,7 @@ for (const [name, page, path, needs] of [
 }
 const meta = (page) => [/<title>(.*?)<\/title>/, /name="description" content="(.*?)"/].map((re) => page.match(re)[1])
 assert(meta(html).every((v, i) => v !== meta(guide.body)[i]), '제목이나 설명이 겹침')
-assert(!/카카오톡|카톡/.test(html), '홈에 메신저 이름이 있음(docs/adr/0017)')
+assert(!/카카오톡|카톡|kakaotalk/i.test(html), '홈에 메신저 이름이 있음(docs/adr/0017)')
 
 // 구조화 데이터: 화면에 있는 질문과 답 그대로
 const graph = JSON.parse(html.split(DATA)[1].split('</script>')[0])['@graph']

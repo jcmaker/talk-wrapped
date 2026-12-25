@@ -1,11 +1,11 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { StepText } from '../ui/icons.tsx'
 import { GUIDES } from './guides.ts'
-import { guessDevice } from './inApp.ts'
+import { FILE_HELP, fileHelpHref, thisDevice } from './inApp.ts'
 
 /** 기기별 내보내기 안내. 제목은 쓰는 쪽에서 붙인다 */
 export function ExportGuide() {
-  const [device, setDevice] = useState(() => guessDevice(navigator.userAgent, navigator.maxTouchPoints))
+  const [device, setDevice] = useState(thisDevice)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
   const uid = useId()
 
@@ -58,9 +58,14 @@ export function ExportGuide() {
         </div>
       ))}
       <p className="mt-2 text-sm">앱 버전에 따라 메뉴 이름이 조금 다를 수 있습니다.</p>
-      <a href="/guide" className="inline-flex min-h-12 items-center font-bold underline underline-offset-4">
-        모든 기기 안내와 자주 묻는 질문
-      </a>
+      <p className="flex flex-wrap gap-x-5">
+        <a href={fileHelpHref(device)} className="inline-flex min-h-12 items-center font-bold underline underline-offset-4">
+          {FILE_HELP}
+        </a>
+        <a href="/guide" className="inline-flex min-h-12 items-center font-bold underline underline-offset-4">
+          모든 기기 안내와 자주 묻는 질문
+        </a>
+      </p>
     </div>
   )
 }
