@@ -64,7 +64,7 @@ assert.equal(h(guide, 'content-security-policy'), csp)
 assert(!/<script/.test(guide.body), '안내 페이지에 스크립트가 있음')
 for (const [name, page, path, needs] of [
   ['홈', html, '/', ['세 단계면', '대화가 서버로 가나요?', 'AI에 대화를 올리나요?', '카카오와 무관한 비공식 서비스']],
-  ['안내', guide.body, '/guide', ['대화내용 내보내기', 'Ctrl+S', '대화 내용 관리', 'KakaoTalkChats.txt', '카카오와 무관한 비공식 서비스']],
+  ['안내', guide.body, '/guide', ['대화내용 내보내기', 'Ctrl+S', '대화 내용 관리', 'KakaoTalkChats.txt', '‘텍스트 메시지만 보내기’', '길게 눌러 ‘파일 앱에 저장’', '카카오와 무관한 비공식 서비스']],
 ]) {
   assert.equal(page.match(/<h1/g)?.length, 1, `${name}: h1이 하나가 아님`)
   for (const need of needs) assert(text(page).includes(need), `${name}: 본문에 "${need}" 없음`)
