@@ -14,7 +14,7 @@
 | `sample_start` | "샘플로 체험하기"를 누를 때 |
 | `analyze_done` | 올린 파일의 결산이 처음 나올 때 |
 | `analyze_fail` | 올린 파일의 결산을 끝내지 못할 때 |
-| `story_end` | 스토리를 끝까지 넘길 때(샘플·링크 포함, 다시 보기와 중간에 닫기는 제외) |
+| `story_end` | 스토리를 끝까지 넘길 때(다시 보기와 중간에 닫기는 제외). `file`(올린 파일), `sample`(샘플), `link`(공유 링크)로도 나눠 센다 |
 | `card_save` | 결산 카드를 저장하거나 공유할 때 |
 | `slide_save` | 스토리 한 장을 저장하거나 공유할 때 |
 | `link_create` | 공유 링크를 복사할 때(직접 복사할 링크를 보여 준 경우 포함) |
@@ -24,12 +24,33 @@
 
 `visit`은 두 가지로도 나눠 세며 서로 조합하지 않는다. 가르는 법과 이유는 [ADR 0021](adr/0021-유입-경로와-기기-집계.md)에 있다.
 
-- 유입 경로: `from_direct`(직접 입력, 또는 앞 페이지를 알 수 없음), `from_messenger`, `from_instagram`, `from_threads`, `from_search`, `from_blog`, `from_geeknews`, `from_disquiet`, `from_other`
+- 유입 경로: `from_direct`(직접 입력, 또는 앞 페이지를 알 수 없음), `from_messenger`, `from_messenger_pc`(톡방 주소를 PC에서 엶), `from_instagram`, `from_threads`, `from_search`, `from_blog`, `from_geeknews`, `from_disquiet`, `from_github`, `from_other`
 - 기기: `device_android`, `device_iphone`(iPad 포함), `device_pc`, `device_other`. `pick_cancel`에도 붙는다.
 
-공유 링크로 들어왔거나 안내 페이지에서 옮겨 온 방문에는 구간이 없다. 그래서 구간의 합은 `visit`보다 작다. 앞 페이지를 넘기지 않는 앱과 사이트가 많으므로 채널별 수는 최솟값으로 읽고, `from_direct`를 "주소를 직접 친 사람"으로 읽지 않는다. `pick_cancel`은 Chrome 113, Firefox 91, Safari 16.4부터 센다.
+공유 링크로 들어왔거나 안내 페이지에서 옮겨 온 방문, 새로고침이나 뒤로 가기로 다시 연 방문에는 구간이 없다. 그래서 구간의 합은 `visit`보다 작다. 앞 페이지를 넘기지 않는 앱과 사이트가 많으므로 채널별 수는 최솟값으로 읽고, `from_direct`를 "주소를 직접 친 사람"으로 읽지 않는다. `pick_cancel`은 Chrome 113, Firefox 91, Safari 16.4부터 센다.
 
-- 유입 경로와 기기는 브라우저 안에서 구간 이름으로 바꾼다. 앞 페이지의 주소·검색어와 User-Agent 원문은 본문에 담지 않는다.
+완주율은 `story_end:file ÷ analyze_done`이다. `/stats`가 나눠 센 첫 온전한 날(2026-12-26)부터 계산한다. `story_end` 합계에는 샘플과 공유 링크가 들어 있으므로 분석과 견주지 않는다.
+
+### 홍보 주소
+
+글을 올릴 때 아래 주소를 그대로 복사해 쓴다. 표시는 열리자마자 주소창에서 사라진다. 목록에 없는 표시는 무시된다.
+
+| 올리는 곳 | 주소 | 구간 |
+|---|---|---|
+| 지인 톡방 | `https://talkwrapped.com/#from=talk` | `from_messenger` |
+| PC 메신저 | 지인 톡방과 같은 주소. PC에서 열면 저절로 나뉜다 | `from_messenger_pc` |
+| 인스타 스토리·프로필 | `https://talkwrapped.com/#from=instagram` | `from_instagram` |
+| Threads | `https://talkwrapped.com/#from=threads` | `from_threads` |
+| GeekNews | `https://talkwrapped.com/#from=geeknews` | `from_geeknews` |
+| 디스콰이엇 | `https://talkwrapped.com/#from=disquiet` | `from_disquiet` |
+| 블로그 | `https://talkwrapped.com/#from=blog` | `from_blog` |
+| README(GitHub) | `https://talkwrapped.com/#from=github` | `from_github` |
+
+채널을 늘리려면 `src/visit.ts`의 `TAGS`, `src/events.ts`의 `SOURCES`, `server/stats.ts`의 이름, 이 표와 ADR 0021, 개인정보 처리 안내를 함께 고친다.
+
+### 원칙
+
+- 유입 경로와 기기는 브라우저 안에서 구간 이름으로 바꾼다. 앞 페이지의 주소·검색어, User-Agent 원문, 목록에 없는 표시는 본문에 담지 않는다.
 - IP, User-Agent, 쿠키, 식별자는 저장하거나 로그에 남기지 않는다. 고유 사용자 수는 알 수 없다. 단, Railway와 Cloudflare 엣지의 접속 기록은 우리가 끌 수 없다. 그래서 이벤트 이름은 주소가 아니라 본문에 담는다.
 - DNT·GPC를 켠 브라우저는 보내지 않는다. 실패하면 다시 보내지 않는다.
 - 전체 합산 초당 100건까지만 센다. 스크립트로 숫자를 부풀리는 것은 완전히 막을 수 없다.

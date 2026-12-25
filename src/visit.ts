@@ -11,9 +11,36 @@ const HOSTS: [Source, RegExp][] = [
   ['from_instagram', /(^|\.)instagram\.com$|^com\.instagram\.android$/],
   ['from_geeknews', /^news\.hada\.io$/],
   ['from_disquiet', /(^|\.)disquiet\.io$/],
+  ['from_github', /^github\.com$/],
   ['from_blog', /^(m\.)?blog\.naver\.com$|(^|\.)(tistory\.com|velog\.io|brunch\.co\.kr|medium\.com|blogspot\.com|wordpress\.com)$/],
   ['from_search', /^(www\.)?google\.(com|[a-z]{2}|com?\.[a-z]{2})$|^com\.google\.android\.googlequicksearchbox$|^(m\.)?search\.(naver\.com|daum\.net)$|^((www|cn)\.)?bing\.com$|^duckduckgo\.com$|(^|\.)search\.yahoo\.(com|co\.jp)$/],
 ]
+
+/** 홍보 주소 끝의 표시 `/#from=…` → 구간. 채널별 주소는 docs/operations.md */
+const TAGS = new Map<string, Source>([
+  ['talk', 'from_messenger'],
+  ['instagram', 'from_instagram'],
+  ['threads', 'from_threads'],
+  ['geeknews', 'from_geeknews'],
+  ['disquiet', 'from_disquiet'],
+  ['blog', 'from_blog'],
+  ['github', 'from_github'],
+])
+const TAG = '#from='
+let tag = ''
+
+/** 주소의 표시를 읽고 바로 지운다. 주소창의 주소를 다시 공유해도 채널이 따라가지 않는다. 공유 링크(#r=)는 건드리지 않는다 */
+export function takeTag() {
+  if (!location.hash.startsWith(TAG)) return
+  tag = location.hash.slice(TAG.length)
+  history.replaceState(history.state, '', location.pathname + location.search)
+}
+
+/** 목록에 없는 표시면 null. 톡방에 올린 주소를 PC에서 열면 따로 센다. PC 메신저는 앞 페이지도 앱 이름도 주지 않아 이 표시로만 안다 */
+export function taggedSource(value: string, device: Device): Source | null {
+  if (value === 'talk' && device === 'device_pc') return 'from_messenger_pc'
+  return TAGS.get(value) ?? null
+}
 
 const hostOf = (referrer: string) => {
   try {
@@ -43,10 +70,15 @@ export function deviceOf(ua: string, maxTouchPoints: number): Device {
 }
 const here = () => deviceOf(navigator.userAgent, navigator.maxTouchPoints)
 
-/** 첫 화면 방문. 사이트 안에서 옮겨 온 것은 유입이 아니므로 구간 없이 횟수만 센다 */
+/** 첫 화면 방문. 주소의 표시가 있으면 그것만 본다. 사이트 안에서 옮겨 왔거나 다시 연 것은 유입이 아니므로 구간 없이 횟수만 센다 */
 export function visit(): Visit {
+  const device = here()
+  const tagged = taggedSource(tag, device)
+  if (tagged) return `visit ${tagged} ${device}`
+  const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
+  if (entry?.type === 'reload' || entry?.type === 'back_forward') return 'visit'
   if (document.referrer && hostOf(document.referrer) === location.hostname) return 'visit'
-  return `visit ${sourceOf(document.referrer, navigator.userAgent)} ${here()}`
+  return `visit ${sourceOf(document.referrer, navigator.userAgent)} ${device}`
 }
 
 export const cancelled = (): Cancelled => `pick_cancel ${here()}`

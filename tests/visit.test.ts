@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { cancelled, deviceOf, sourceOf, visit } from '../src/visit.ts'
+import { cancelled, deviceOf, sourceOf, taggedSource, visit } from '../src/visit.ts'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)'
 const SAFARI = `${IPHONE} Version/18.5 Mobile/15E148 Safari/604.1`
@@ -39,7 +39,8 @@ test.each([
   ['https://google.com.evil.example/', MAC, 'from_other'],
   ['https://docs.google.com/', MAC, 'from_other'],
   ['https://notinstagram.com/', MAC, 'from_other'],
-  ['https://github.com/jcmaker/talk-wrapped', MAC, 'from_other'],
+  ['https://github.com/', MAC, 'from_github'],
+  ['https://gist.github.com/', MAC, 'from_other'],
   ['엉뚱한 값', MAC, 'from_other'],
 ])('유입 경로: %s', (referrer, ua, source) => {
   expect(sourceOf(referrer, ua)).toBe(source)
@@ -56,6 +57,12 @@ test.each([
   ['', 0, 'device_other'],
 ])('방문 기기: %s (터치 %i)', (ua, touch, device) => {
   expect(deviceOf(ua, touch)).toBe(device)
+})
+
+test('홍보 표시는 목록에 있는 것만 받고, 톡방 주소는 PC에서 열면 따로 센다', () => {
+  for (const name of ['instagram', 'threads', 'geeknews', 'disquiet', 'blog', 'github']) expect(taggedSource(name, 'device_pc')).toBe(`from_${name}`)
+  expect(['device_android', 'device_iphone', 'device_other', 'device_pc'].map((d) => taggedSource('talk', d as 'device_pc'))).toEqual(['from_messenger', 'from_messenger', 'from_messenger', 'from_messenger_pc'])
+  for (const bad of ['', 'TALK', 'talk&x=1', 'search', 'direct', '김민준', 'constructor', '__proto__']) expect(taggedSource(bad, 'device_pc'), bad).toBeNull()
 })
 
 test('사이트 안에서 옮겨 온 방문에는 구간을 붙이지 않는다', () => {

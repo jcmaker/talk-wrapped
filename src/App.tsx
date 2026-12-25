@@ -9,7 +9,7 @@ import { YearPicker } from './landing/YearPicker.tsx'
 import { anonymize } from './share/anonymize.ts'
 import { readShareLink } from './share/link.ts'
 import { toneStyle } from './ui/tones.ts'
-import { visit } from './visit.ts'
+import { takeTag, visit } from './visit.ts'
 
 const loadStory = () => Promise.all([import('./story/Story.tsx'), import('./story/deck.ts')])
 const loadResult = () => import('./card/Result.tsx')
@@ -135,6 +135,7 @@ function Main() {
   useEffect(() => {
     // 결과 화면에서 "뒤로"를 누르면 사이트를 떠나지 않고 처음 화면으로 온다
     const sync = () => {
+      takeTag() // 열어 둔 창에 홍보 주소를 다시 넣은 경우. 이미 센 방문이므로 주소창에서만 지운다
       const next = fromHash()
       reset()
       setLoaded(next.loaded)
@@ -232,7 +233,7 @@ function Main() {
           shared={loaded.source === 'link'}
           onDone={() => {
             // 다시 보기는 세지 않는다
-            if (finished.current !== loaded) track('story_end')
+            if (finished.current !== loaded) track(`story_end ${loaded.source}`)
             finished.current = loaded
             setView({ at: 'result' })
           }}

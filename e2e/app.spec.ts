@@ -112,7 +112,7 @@ test('파일을 올린 뒤 나가는 것은 정적 파일과 정해진 이벤트
   await copyLink(page)
   await page.getByRole('button', { name: '처음부터 다시 보기' }).click()
   await finishStory(page) // 다시 본 것은 세지 않는다
-  await expect.poll(() => events).toEqual([`visit from_direct ${deviceName()}`, 'analyze_done mac people_3-9 messages_under_1000', 'story_end', 'card_save', 'link_create'])
+  await expect.poll(() => events).toEqual([`visit from_direct ${deviceName()}`, 'analyze_done mac people_3-9 messages_under_1000', 'story_end file', 'card_save', 'link_create'])
   expect(sent).toEqual([])
 
   // 요청의 주소·헤더·본문 어디에도 픽스처에서 나온 말이 없다
@@ -150,12 +150,14 @@ test('샘플·장 저장·링크 열기를 세고, 막히거나 추적 거부여
   await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '이 장 저장' }).click()])
   await finishStory(page)
   const link = await copyLink(page)
-  await expect.poll(() => events).toEqual([`visit from_direct ${deviceName()}`, 'sample_start', 'slide_save', 'story_end', 'link_create'])
+  await expect.poll(() => events).toEqual([`visit from_direct ${deviceName()}`, 'sample_start', 'slide_save', 'story_end sample', 'link_create'])
   events.length = 0
   const other = await context.newPage()
   await other.goto(link)
   await expect(story(other)).toBeVisible()
   await expect.poll(() => events).toEqual(['link_open'])
+  await finishStory(other)
+  await expect.poll(() => events).toEqual(['link_open', 'story_end link'])
 
   for (const optOut of [false, true]) {
     const next = await browser.newContext({ baseURL })

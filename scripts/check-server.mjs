@@ -109,7 +109,7 @@ const send = async (body, headers = {}) => (await get('/e', undefined, { method:
 for (let i = 0; i < 20 && (await get('/stats')).status === 502; i++) await new Promise((r) => setTimeout(r, 500))
 assert.equal(await send('hello'), 400)
 assert.equal(await send('visit x'), 400)
-for (const bad of ['analyze_fail unknown-format', 'visit from_nowhere device_pc', 'visit from_direct', 'pick_cancel']) assert.equal(await send(bad), 400)
+for (const bad of ['analyze_fail unknown-format', 'visit from_nowhere device_pc', 'visit from_direct', 'pick_cancel', 'story_end other']) assert.equal(await send(bad), 400)
 assert.equal(await send('visit'.padEnd(5000)), 413)
 assert.equal(await send('visit', { 'sec-fetch-site': 'cross-site' }), 403)
 const stats = await get('/stats')

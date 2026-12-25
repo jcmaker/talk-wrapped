@@ -6,7 +6,7 @@
 
 **[talkwrapped.com](https://talkwrapped.com)** · 파일이 없어도 샘플로 볼 수 있습니다 · [![ci](https://github.com/jcmaker/talk-wrapped/actions/workflows/ci.yml/badge.svg)](https://github.com/jcmaker/talk-wrapped/actions/workflows/ci.yml)
 
-> **English.** Talk Wrapped turns a KakaoTalk chat export into a year-in-review story. The chat is parsed in a Web Worker and never sent to a server; CSP and end-to-end tests enforce this. The server only gets fixed event names, plus a coarse traffic source and device type on a visit, the device type when a file picker is cancelled, the file format and coarse people and message ranges when an analysis finishes, or one of four fixed reason names when it fails. Claude agents built it in parallel, and models from two other vendors reviewed it three times (GPT family once, Gemini family twice). Built by [jcmaker](https://github.com/jcmaker), Full-stack & Applied AI Engineer.
+> **English.** Talk Wrapped turns a KakaoTalk chat export into a year-in-review story. The chat is parsed in a Web Worker and never sent to a server; CSP and end-to-end tests enforce this. The server only gets fixed event names, plus a coarse traffic source and device type on a visit, the device type when a file picker is cancelled, whether a finished story came from a file, the sample or a shared link, the file format and coarse people and message ranges when an analysis finishes, or one of four fixed reason names when it fails. Claude agents built it in parallel, and models from two other vendors reviewed it three times (GPT family once, Gemini family twice). Built by [jcmaker](https://github.com/jcmaker), Full-stack & Applied AI Engineer.
 
 <table>
   <tr>
@@ -34,8 +34,8 @@
 | 주장 | 볼 곳 |
 |---|---|
 | 다른 출처로 못 보낸다. 원문을 읽는 Worker는 같은 출처로도 못 보낸다 | [`Caddyfile`](Caddyfile)의 `connect-src` |
-| 정해진 이벤트 이름만 보낸다. 방문에는 유입 경로와 기기 구간이, 파일 선택 취소에는 기기 구간이 붙는다. 분석을 마쳤을 때는 파일 형식과 인원·메시지 수 구간이, 실패했을 때는 고정된 원인 이름 넷 중 하나가 붙는다 | [`src/events.ts`](src/events.ts) |
-| 유입 경로와 기기는 브라우저 안에서 구간 이름으로 바꾼다. 앞 페이지 주소와 User-Agent는 본문에 담지 않는다 | [`src/visit.ts`](src/visit.ts) |
+| 정해진 이벤트 이름만 보낸다. 방문에는 유입 경로와 기기 구간이, 파일 선택 취소에는 기기 구간이, 끝까지 본 스토리에는 내 파일·샘플·공유 링크 중 하나가 붙는다. 분석을 마쳤을 때는 파일 형식과 인원·메시지 수 구간이, 실패했을 때는 고정된 원인 이름 넷 중 하나가 붙는다 | [`src/events.ts`](src/events.ts) |
+| 유입 경로와 기기는 브라우저 안에서 구간 이름으로 바꾼다. 홍보 주소의 `#from=` 표시도 목록에 있는 것만 받고 바로 지운다. 앞 페이지 주소와 User-Agent는 본문에 담지 않는다 | [`src/visit.ts`](src/visit.ts) |
 | 서버는 목록에 없는 값을 버리고 하루 합계만 저장한다 | [`server/counter.ts`](server/counter.ts) |
 | 위의 것을 CI가 매번 검사한다 | [`e2e/app.spec.ts`](e2e/app.spec.ts), [`e2e/pages.spec.ts`](e2e/pages.spec.ts), [`e2e/privacy.spec.ts`](e2e/privacy.spec.ts) |
 
