@@ -237,6 +237,58 @@ test('분석 완료에는 이 페이지를 연 유입 경로가 붙고, 유입�
   expect(await analyze()).toBe('from_none')
 })
 
+test('앱 안에서 다른 브라우저로 옮기면 분석은 원래 경로로 이어지고, 유입은 한 번만 센다', async ({ browser, baseURL }) => {
+  const lines = Array.from({ length: 12 }, (_, i) => `2026년 4월 16일 오전 9:${10 + i}, ${['가나', '다라'][i % 2]} : 안녕`)
+  const talk = { name: 'talk.txt', mimeType: 'text/plain', buffer: Buffer.from(`방 님과 카카오톡 대화\n저장한 날짜 : 2026년 12월 1일 오후 1:00\n\n${lines.join('\n')}`) }
+  const bodies: string[] = []
+  const open = async (userAgent?: string) => {
+    const context = await browser.newContext({ baseURL, ...(userAgent && { userAgent }) })
+    await context.route('**/e', (route) => {
+      bodies.push(route.request().postData() ?? '')
+      return route.fulfill({ status: 204 })
+    })
+    const page = await context.newPage()
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t: string) => void (document.documentElement.dataset.copied = t) } })
+    })
+    return page
+  }
+  // 앱에서 들어온 주소, 넘기는 이름, 앱 안에서 센 유입
+  for (const [ua, path, name, inflow] of [
+    ['Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36;KAKAOTALK 2610000', '/', 'messenger', ['visit from_messenger device_android']],
+    [IN_APP, '/', 'instagram', ['visit from_instagram device_iphone']],
+    [IN_APP, '/#from=disquiet', 'disquiet', ['visit from_disquiet device_iphone']],
+    [IN_APP, '/#r=1.AAAAinvalid', 'none', ['visit']], // 공유 링크로 들어온 사람은 유입이 아니다
+  ] as const) {
+    bodies.length = 0
+    const app = await open(ua)
+    await app.goto(path)
+    if (path.startsWith('/#r=')) await app.getByRole('button', { name: '처음으로' }).click()
+    if (ua !== IN_APP) await app.getByText('안 열리나요?').click()
+    await app.getByRole('button', { name: '주소 복사' }).click()
+    await expect(app.getByText('복사했습니다')).toBeVisible()
+    const url = (await app.locator('html').getAttribute('data-copied'))!
+    expect(url).toBe(`${new URL(baseURL!).origin}/#via=${name}`) // 결과나 이름은 실리지 않는다
+    await app.context().close()
+
+    const page = await open()
+    await page.goto(url)
+    await expect.poll(() => bodies).toEqual([...inflow, 'visit'])
+    expect(await page.evaluate(() => location.href)).toBe(`${new URL(baseURL!).origin}/`)
+    await page.locator('input[type=file]').first().setInputFiles(talk)
+    await expect.poll(() => bodies.at(-1)).toBe(`analyze_done android people_2 messages_under_1000 from_${name}`)
+    expect(bodies.filter((b) => b.startsWith('visit from_'))).toHaveLength(inflow[0] === 'visit' ? 0 : 1)
+    await page.context().close()
+  }
+  // 목록에 없는 값은 버리고 여느 방문처럼 센다
+  bodies.length = 0
+  const page = await open()
+  await page.goto('/#via=secret-name')
+  await expect.poll(() => bodies).toEqual([`visit from_direct ${deviceName()}`])
+  expect(await page.evaluate(() => location.hash)).toBe('')
+  await page.context().close()
+})
+
 test('추적 거부를 켜면 안내 열람과 선택 취소도 세지 않고, 공유 링크로 들어온 방문에는 유입 경로가 없다', async ({ browser, baseURL }) => {
   const open = async (optOut: boolean) => {
     const context = await browser.newContext({ baseURL })

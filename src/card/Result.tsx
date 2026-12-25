@@ -4,6 +4,7 @@ import { track } from '../events.ts'
 import { makeShareLink } from '../share/link.ts'
 import { NAMES } from '../landing/InAppNotice.tsx'
 import { detectInApp, kakaoExternalUrl } from '../landing/inApp.ts'
+import { handoffUrl } from '../visit.ts'
 import { shareOrigin } from '../site.ts'
 import { Button } from '../ui/Button.tsx'
 import { TONES, toneStyle } from '../ui/tones.ts'
@@ -95,7 +96,7 @@ export default function Result({ report, source, onAnonymousChange, onReplay, on
     }
   }
   // 결과를 담지 않은 첫 화면만 연다. 결과째 옮기려면 링크 확인 창을 거친다
-  const openExternal = () => location.assign(kakaoExternalUrl(`${shareOrigin()}/`))
+  const openExternal = () => location.assign(kakaoExternalUrl(handoffUrl(shareOrigin())))
 
   const home = (
     <Button look={source === 'link' ? 'accent' : 'line'} className={`w-full ${source === 'link' ? 'min-h-16 font-display text-3xl! font-normal' : ''}`} onClick={onHome}>

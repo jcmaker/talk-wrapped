@@ -161,7 +161,7 @@ test('카카오톡 안: 확인하기 전에는 대화가 담긴 주소를 만들
   const opened = () => page.evaluate(() => (window as any).opened as string[])
   await page.getByRole('button', { name: '다른 브라우저로 열기', exact: true }).click()
   await expect.poll(opened).toHaveLength(1)
-  expect((await opened())[0]).toMatch(/^kakaotalk:\/\/web\/openExternal\?url=https?:\/\/[\w.:-]+\/$/)
+  expect((await opened())[0]).toMatch(/^kakaotalk:\/\/web\/openExternal\?url=https?:\/\/[\w.:-]+\/#via=messenger$/)
 
   await page.getByRole('button', { name: '링크 복사' }).click()
   const dialog = page.getByRole('dialog')

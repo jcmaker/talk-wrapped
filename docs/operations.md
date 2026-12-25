@@ -27,9 +27,9 @@
 - 유입 경로: `from_direct`(직접 입력, 또는 앞 페이지를 알 수 없음), `from_messenger`, `from_messenger_pc`(톡방 주소를 PC에서 엶), `from_instagram`, `from_threads`, `from_search`, `from_blog`, `from_geeknews`, `from_disquiet`, `from_github`, `from_other`
 - 기기: `device_android`, `device_iphone`(iPad 포함), `device_pc`, `device_other`. `pick_cancel`에도 붙는다.
 
-공유 링크로 들어왔거나 안내 페이지에서 옮겨 온 방문, 새로고침이나 뒤로 가기로 다시 연 방문에는 구간이 없다. 그래서 구간의 합은 `visit`보다 작다. 앞 페이지를 넘기지 않는 앱과 사이트가 많으므로 채널별 수는 최솟값으로 읽고, `from_direct`를 "주소를 직접 친 사람"으로 읽지 않는다. `pick_cancel`은 Chrome 113, Firefox 91, Safari 16.4부터 센다.
+공유 링크로 들어왔거나 안내 페이지에서 옮겨 온 방문, 앱 안에서 다른 브라우저로 넘어온 방문, 새로고침이나 뒤로 가기로 다시 연 방문에는 구간이 없다. 그래서 구간의 합은 `visit`보다 작다. 앞 페이지를 넘기지 않는 앱과 사이트가 많으므로 채널별 수는 최솟값으로 읽고, `from_direct`를 "주소를 직접 친 사람"으로 읽지 않는다. `pick_cancel`은 Chrome 113, Firefox 91, Safari 16.4부터 센다.
 
-채널별 전환은 `analyze_done:from_… ÷ visit:from_…`이다. 메신저에서 다른 브라우저로 옮겨 열거나 안내 페이지에 다녀온 뒤의 분석은 그 채널로 이어지지 않으므로 실제보다 낮게 나온다.
+채널별 전환은 `analyze_done:from_… ÷ visit:from_…`이다. 앱 안에서 우리 안내의 “다른 브라우저로 열기”나 “주소 복사”로 옮겨 가면 주소의 `#via=…`로 유입 경로가 이어진다. 이때 옮겨 간 쪽의 방문은 `visit` 합계에만 더하고 구간은 붙이지 않는다. 앱 자체의 메뉴로 옮기거나 안내 페이지에 다녀온 뒤의 분석은 이어지지 않으므로 실제보다 낮을 수 있다. `#via=`는 홍보 주소에 쓰지 않는다. 방문이 채널로 세어지지 않는다.
 
 완주율은 `story_end:file ÷ analyze_done`이다. `/stats`가 나눠 센 첫 온전한 날(2026-12-26)부터 계산한다. `story_end` 합계에는 샘플과 공유 링크가 들어 있으므로 분석과 견주지 않는다.
 
