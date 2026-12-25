@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, gzipSync } from 'node:zlib'
 
-const files = readdirSync('dist', { recursive: true }).filter((f) => /\.(html|js|css|svg|json|txt|webmanifest)$/.test(f))
+const files = readdirSync('dist', { recursive: true }).filter((f) => /\.(html|js|css|svg|json|txt|xml|webmanifest)$/.test(f))
 for (const f of files) {
   const path = join('dist', f)
   const raw = readFileSync(path)

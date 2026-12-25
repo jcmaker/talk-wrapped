@@ -1,0 +1,125 @@
+import { AxeBuilder } from '@axe-core/playwright'
+import { expect, type Page, test } from './test.ts'
+
+const IN_APP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 385.0.0.30.76'
+const axe = async (page: Page) =>
+  expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([])
+
+test('홈에서 내보내기 안내로 갔다가 돌아온다. 정책 위반도 가로 넘침도 없다', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  await page.goto('/')
+  await page.getByRole('link', { name: '모든 기기 안내와 자주 묻는 질문' }).click()
+  await expect(page).toHaveURL(/\/guide$/)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('내보내는 법')
+  for (const name of ['Android', 'iPhone', 'PC (Windows)', 'Mac']) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+  await expect(page.getByText('카카오와 무관한 비공식 서비스').first()).toBeInViewport()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await axe(page)
+  await page.getByRole('link', { name: '결산하러 가기' }).click()
+  await expect(page.getByRole('button', { name: '대화 파일 고르기' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('자바스크립트가 없어도 홈 본문이 보이고, 켰을 때와 글이 같다', async ({ page, browser, baseURL }) => {
+  const read = (p: Page) => p.locator('#root main').evaluate((el) => el.textContent)
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: '대화 파일 고르기' })).toBeVisible()
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false })
+  const plain = await context.newPage()
+  await plain.goto('/')
+  await expect(plain.getByRole('heading', { level: 1 })).toBeVisible()
+  expect(await read(plain)).toBe(await read(page))
+  await context.close()
+})
+
+test('구조화 데이터 블록은 CSP에 막히지 않고, FAQ는 화면과 같다', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { broken: string[] }
+    w.broken = []
+    document.addEventListener('securitypolicyviolation', (e) => w.broken.push(e.violatedDirective))
+  })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: '대화 파일 고르기' })).toBeVisible()
+  const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!)
+  const asked = data['@graph'][1].mainEntity.map((x: { name: string; acceptedAnswer: { text: string } }) => [x.name, x.acceptedAnswer.text])
+  const shown = await page.locator('main details').evaluateAll((all) => all.map((d) => [d.querySelector('summary')!.textContent, d.querySelector('p')!.textContent]))
+  expect(shown).toEqual(asked)
+  expect(await page.evaluate(() => (window as unknown as { broken: string[] }).broken)).toEqual([])
+})
+
+test('저장소 링크는 고정된 주소이고, 공유받은 결산의 주소나 Referer를 넘기지 않는다', async ({ page, context }) => {
+  const REPO = 'https://github.com/jcmaker/talk-wrapped'
+  const sent: Record<string, string>[] = []
+  await context.route(`${REPO}*`, (route) => {
+    sent.push({ url: route.request().url(), ...route.request().headers() })
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<title>repo</title>' })
+  })
+  // 공유 링크로 들어왔다가 첫 화면으로 온 사람
+  await page.goto('/#r=1.AAAAinvalid')
+  await page.getByRole('button', { name: '처음으로' }).click()
+  await page.getByText('대화가 서버로 가나요?').click()
+  const tryLink = async (name: string) => {
+    const link = page.getByRole('link', { name })
+    await expect(link).toHaveAttribute('href', REPO)
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    const [popup] = await Promise.all([context.waitForEvent('page'), link.click()])
+    await popup.waitForLoadState()
+    expect(await popup.evaluate(() => [document.referrer, window.opener])).toEqual(['', null])
+    await popup.close()
+  }
+  await tryLink('코드로 직접 확인할 수 있습니다.')
+  await tryLink('소스 코드')
+  await page.goto('/guide')
+  await tryLink('소스 코드')
+  expect(sent.length).toBeGreaterThanOrEqual(3)
+  for (const request of sent) {
+    expect(request.url).toBe(REPO)
+    expect(request.referer).toBeUndefined()
+  }
+})
+
+test('공유 링크를 열면 정적 본문의 제목 글꼴을 부르지 않는다', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.prerendered')).toHaveCount(0) // 앱이 갈아 끼웠다
+  const html = await (await page.request.get('/')).text()
+  expect(html).toContain('<div class="prerendered">')
+  const family = await page.evaluate(() => {
+    const box = document.createElement('div')
+    box.className = 'prerendered'
+    box.innerHTML = '<p class="font-display">가</p>'
+    document.body.append(box)
+    return getComputedStyle(box.firstElementChild!).fontFamily
+  })
+  expect(family).toBe('sans-serif')
+})
+
+test('분석에 실패하면 고정된 원인 이름만 보낸다', async ({ page, context }) => {
+  const events: string[] = []
+  await context.route('**/e', (route) => {
+    events.push(route.request().postData() ?? '')
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/')
+  await page.locator('input[type=file]').first().setInputFiles('tests/fixtures/not-a-chat.txt')
+  await expect(page.getByRole('heading', { name: '대화 파일이 아닌 것 같아요' })).toBeVisible()
+  await expect.poll(() => events).toEqual(['visit', 'analyze_fail format'])
+})
+
+test('다른 앱 안에서도 저장이 막힐 수 있음을 알리고, 장 저장은 길게 누르기로 안내한다', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, userAgent: IN_APP, hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } })
+  await context.route('**/e', (route) => route.fulfill({ status: 204 }))
+  const page = await context.newPage()
+  await page.addInitScript(() => Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined }))
+  await page.goto('/')
+  await expect(page.getByText('인스타그램 안에서는 파일 고르기가 안 될 수 있어요.')).toBeVisible()
+  await page.getByRole('button', { name: '샘플로 체험하기' }).click()
+  await page.getByRole('button', { name: '이 장 저장' }).click()
+  const dialog = page.getByRole('dialog', { name: '이미지 저장' })
+  await expect(dialog).toContainText('길게 눌러')
+  await dialog.getByRole('button', { name: '닫기' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByText('인스타그램 안에서는 이미지 저장이 안 될 수 있어요.')).toBeVisible()
+  await context.close()
+})

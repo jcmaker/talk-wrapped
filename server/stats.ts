@@ -17,6 +17,7 @@ const COLUMNS: [string, string[], string?][] = [
   ['방문', ['visit'], '방문'],
   ['샘플', ['sample_start']],
   ['분석', ['analyze_done'], '분석 완료'],
+  ['실패', ['analyze_fail'], '분석 실패'],
   ['완주', ['story_end']],
   ['저장', ['card_save', 'slide_save'], '카드·장 저장'],
   ['링크', ['link_create'], '링크 만들기'],

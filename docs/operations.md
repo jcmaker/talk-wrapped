@@ -11,13 +11,14 @@
 | `visit` | 랜딩이 보일 때. 페이지를 한 번 여는 동안 한 번 |
 | `sample_start` | "샘플로 체험하기"를 누를 때 |
 | `analyze_done` | 올린 파일의 결산이 처음 나올 때 |
+| `analyze_fail` | 올린 파일의 결산을 끝내지 못할 때 |
 | `story_end` | 스토리를 끝까지 넘길 때(샘플·링크 포함, 다시 보기와 중간에 닫기는 제외) |
 | `card_save` | 결산 카드를 저장하거나 공유할 때 |
 | `slide_save` | 스토리 한 장을 저장하거나 공유할 때 |
 | `link_create` | 공유 링크를 복사할 때(직접 복사할 링크를 보여 준 경우 포함) |
 | `link_open` | 공유 링크로 결산이 열릴 때 |
 
-`analyze_done`은 형식(`mac` `windows` `android` `ios`), 인원 구간(`people_2`는 2명 이하, `people_3-9`, `people_10+`), 메시지 수 구간으로도 나눠 세며 서로 조합하지 않는다(`analyze_done:mac`).
+`analyze_done`은 형식(`mac` `windows` `android` `ios`), 인원 구간(`people_2`는 2명 이하, `people_3-9`, `people_10+`), 메시지 수 구간으로도 나눠 세며 서로 조합하지 않는다(`analyze_done:mac`). `analyze_fail`은 원인을 `format`(모르는 형식), `file`(비었거나 섞이거나 깨진 파일), `limit`(크기·시간 초과), `crash`(예외)로만 나눈다. 안내 페이지(`/guide`)에는 스크립트가 없어 방문을 세지 않는다.
 
 - IP, User-Agent, 쿠키, 식별자는 저장하거나 로그에 남기지 않는다. 고유 사용자 수는 알 수 없다. 단, Railway와 Cloudflare 엣지의 접속 기록은 우리가 끌 수 없다. 그래서 이벤트 이름은 주소가 아니라 본문에 담는다.
 - DNT·GPC를 켠 브라우저는 보내지 않는다. 실패하면 다시 보내지 않는다.

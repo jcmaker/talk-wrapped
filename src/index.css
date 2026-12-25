@@ -28,6 +28,13 @@
     --accent: #efafc6;
     --on-accent: #16172b;
   }
+  /* 빌드 때 만드는 HTML에는 style 속성을 쓸 수 없다(CSP). src/ui/tones.ts의 값을 베껴 쓴다 */
+  .tone-blue { --bg: #3141a4; --fg: #f3ede1; --accent: #efafc6; --on-accent: #16172b; }
+  .tone-pink { --bg: #eba7bf; --fg: #16172b; --accent: #900e26; --on-accent: #f3ede1; }
+  .tone-red { --bg: #a63129; --fg: #f3ede1; --accent: #efafc6; --on-accent: #16172b; }
+  .tone-mint { --bg: #95d2b6; --fg: #16172b; --accent: #3141a4; --on-accent: #f3ede1; }
+  .tone-lilac { --bg: #a796de; --fg: #16172b; --accent: #900e26; --on-accent: #f3ede1; }
+  .tone-night { --bg: #16172b; --fg: #f3ede1; --accent: #95d2b6; --on-accent: #16172b; }
   /* 대화에서 나온 글자를 그리는 통짜 글꼴. 쪼갠 글꼴로 그리면 어떤 글자가 나왔는지가 파일 요청에 드러난다(src/fonts.ts) */
   .content-fonts {
     --display: 'Gasoek Full', 'Pretendard Full', sans-serif;
@@ -61,6 +68,17 @@
   border-bottom: 2px dotted currentColor;
   opacity: 0.5;
   transform: translateY(-0.3em);
+}
+
+/*
+ * 앱이 정적 본문(src/prerender.tsx)을 갈아 끼우기 전에는 웹 글꼴을 부르지 않는다. 공유 링크는 언제나 통짜 글꼴만 받는다.
+ * 이것이 없으면 WebKit이 스크립트보다 먼저 쪼갠 글꼴을 부를 때도 있고 아닐 때도 있어 요청이 달라진다
+ */
+@media (scripting: enabled) {
+  :root:has(.prerendered) {
+    --display: sans-serif;
+    --body: sans-serif;
+  }
 }
 
 @keyframes stamp {

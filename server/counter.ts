@@ -4,12 +4,13 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
-import { EVENTS, FORMATS, MESSAGES, PEOPLE } from '../src/events.ts'
+import { EVENTS, FORMATS, MESSAGES, PEOPLE, REASONS } from '../src/events.ts'
 import { css, kst, page, parseTestDays, type Row, sum } from './stats.ts'
 
 /** 받을 수 있는 본문 전부 → 1씩 더할 항목. 형식과 구간은 조합하지 않고 따로 센다 */
-const ACCEPT = new Map<string, string[]>(EVENTS.filter((e) => e !== 'analyze_done').map((e) => [e, [e]]))
+const ACCEPT = new Map<string, string[]>(EVENTS.filter((e) => e !== 'analyze_done' && e !== 'analyze_fail').map((e) => [e, [e]]))
 for (const f of FORMATS) for (const p of PEOPLE) for (const m of MESSAGES) ACCEPT.set(`analyze_done ${f} ${p} ${m}`, ['analyze_done', ...[f, p, m].map((x) => `analyze_done:${x}`)])
+for (const r of REASONS) ACCEPT.set(`analyze_fail ${r}`, ['analyze_fail', `analyze_fail:${r}`])
 
 const MAX_BODY = 100
 // ponytail: IP를 다루지 않으려고 전체 합산으로만 제한한다. 한 사람이 한도를 채우면 그동안 다른 사람 것이 빠진다

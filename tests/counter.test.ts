@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { analyzed, track } from '../src/events.ts'
+import { analyzed, failed, track } from '../src/events.ts'
 import { createCounter } from '../server/counter.ts'
 
 let server: Server
@@ -45,6 +45,14 @@ test('분석 완료는 형식과 구간을 따로 센다. 정확한 수는 구�
   const t = await total()
   expect(t).toMatchObject({ analyze_done: 48, 'analyze_done:ios': 12, 'analyze_done:people_10+': 16, 'analyze_done:messages_100000+': 12 })
   expect(Object.keys(t)).toHaveLength(12)
+})
+
+test('분석 실패는 고정된 원인 이름 넷으로만 센다', async () => {
+  const codes = ['empty', 'unknown-format', 'no-messages', 'bad-zip', 'mixed-files', 'too-large', 'too-slow', 'crash'] as const
+  for (const code of codes) expect(await send(failed(code))).toBe(204)
+  for (const bad of ['analyze_fail', 'analyze_fail unknown-format', 'analyze_fail 김민준.txt', 'analyze_fail format x']) expect(await send(bad), bad).toBe(400)
+  expect(await total()).toEqual({ analyze_fail: 8, 'analyze_fail:format': 1, 'analyze_fail:file': 4, 'analyze_fail:limit': 2, 'analyze_fail:crash': 1 })
+  expect(await (await stats('')).text()).toContain('<li>분석 실패 <b>8</b></li>')
 })
 
 test('통계는 비밀번호가 있어야 보이고 표·JSON·CSV로 준다', async () => {
