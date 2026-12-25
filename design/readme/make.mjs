@@ -79,7 +79,7 @@ code{font:700 30px/40px Menlo,monospace}
 </style>
 <div class="browser"><b>내 브라우저</b><div class="row"><div><b>대화 파일</b>내보내기 한<br>txt · csv · zip</div><div style="background:${blue.fg};color:${blue.bg}"><b>Web Worker</b>원문을 읽고 집계한 뒤 종료<br><code>connect-src 'none'</code></div><div><b>결산</b>화면과 카드.<br>공유 링크는<br># 뒤에 집계만</div></div></div>
 <div class="arrows"><p>↓ 정해진 이벤트 이름만</p><p>✕ CSP가 막는다</p></div>
-<div class="out"><div style="background:${mint.bg}"><b>서버 카운터 /e</b>날짜별 횟수만 저장.<br>방문: 유입 경로 · 기기 구간<br>분석 완료: 파일 형식과<br>인원 · 메시지 수 구간</div><div style="background:${pink.bg}"><b>다른 출처</b>외부 분석 도구, LLM,<br>광고 스크립트 없음<br><code>connect-src 'self'</code></div></div>`
+<div class="out"><div style="background:${mint.bg}"><b>서버 카운터 /e</b>날짜별 횟수만 저장.<br>방문: 유입 경로 · 기기 구간<br>분석 완료: 유입 경로, 파일 형식,<br>인원 · 메시지 수 구간</div><div style="background:${pink.bg}"><b>다른 출처</b>외부 분석 도구, LLM,<br>광고 스크립트 없음<br><code>connect-src 'self'</code></div></div>`
 
 await capture()
 await shoot(hero, 'assets/hero.png', 1760, 860)

@@ -9,7 +9,7 @@ import { YearPicker } from './landing/YearPicker.tsx'
 import { anonymize } from './share/anonymize.ts'
 import { readShareLink } from './share/link.ts'
 import { toneStyle } from './ui/tones.ts'
-import { takeTag, visit } from './visit.ts'
+import { cameFrom, takeTag, visit } from './visit.ts'
 
 const loadStory = () => Promise.all([import('./story/Story.tsx'), import('./story/deck.ts')])
 const loadResult = () => import('./card/Result.tsx')
@@ -105,7 +105,7 @@ function Main() {
       if (data.type === 'error') fail(data.code)
       else if (data.type === 'report') {
         dropWorker() // 연도까지 정해졌으니 원문이 더는 필요 없다
-        track(analyzed(info))
+        track(analyzed(info, cameFrom()))
         setLoaded({ report: data.report, source: 'file' })
         setView({ at: 'story' })
       } else {

@@ -215,6 +215,28 @@ test('홍보 주소의 표시로 채널을 정하고 바로 지운다. 앞 페�
   }
 })
 
+test('분석 완료에는 이 페이지를 연 유입 경로가 붙고, 유입이 아닌 방문이면 없다고 적는다', async ({ page, context }) => {
+  const bodies: string[] = []
+  await context.route('**/e', (route) => {
+    bodies.push(route.request().postData() ?? '')
+    return route.fulfill({ status: 204 })
+  })
+  const analyze = async () => {
+    const lines = Array.from({ length: 12 }, (_, i) => `2026년 4월 16일 오전 9:${10 + i}, ${['가나', '다라'][i % 2]} : 안녕`)
+    await page.locator('input[type=file]').first().setInputFiles({ name: 'talk.txt', mimeType: 'text/plain', buffer: Buffer.from(`방 님과 카카오톡 대화\n저장한 날짜 : 2026년 12월 1일 오후 1:00\n\n${lines.join('\n')}`) })
+    await expect.poll(() => bodies.at(-1)).toMatch(/^analyze_done /)
+    return bodies.at(-1)!.split(' ').at(-1)
+  }
+  await page.goto('/#from=disquiet')
+  expect(await analyze()).toBe('from_disquiet')
+  await page.goBack() // 같은 페이지 안에서 처음 화면으로 와도 이어진다
+  expect(await analyze()).toBe('from_disquiet')
+  await page.goto('/')
+  await page.reload()
+  await expect.poll(() => bodies.at(-1)).toBe('visit')
+  expect(await analyze()).toBe('from_none')
+})
+
 test('추적 거부를 켜면 안내 열람과 선택 취소도 세지 않고, 공유 링크로 들어온 방문에는 유입 경로가 없다', async ({ browser, baseURL }) => {
   const open = async (optOut: boolean) => {
     const context = await browser.newContext({ baseURL })

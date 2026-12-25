@@ -37,14 +37,17 @@ test('목록에 있는 이벤트만 센다', async () => {
 })
 
 test('분석 완료는 형식과 구간을 따로 센다. 정확한 수는 구간으로만 나간다', async () => {
-  expect(analyzed({ format: 'mac-csv', users: 2, total: 999 })).toBe('analyze_done mac people_2 messages_under_1000')
-  expect(analyzed({ format: 'windows', users: 3, total: 1000 })).toBe('analyze_done windows people_3-9 messages_1000-9999')
-  expect(analyzed({ format: 'android', users: 9, total: 99_999 })).toBe('analyze_done android people_3-9 messages_10000-99999')
+  expect(analyzed({ format: 'mac-csv', users: 2, total: 999 }, 'from_geeknews')).toBe('analyze_done mac people_2 messages_under_1000 from_geeknews')
+  expect(analyzed({ format: 'windows', users: 3, total: 1000 }, 'from_geeknews')).toBe('analyze_done windows people_3-9 messages_1000-9999 from_geeknews')
+  expect(analyzed({ format: 'android', users: 9, total: 99_999 }, 'from_geeknews')).toBe('analyze_done android people_3-9 messages_10000-99999 from_geeknews')
   for (const format of ['mac-csv', 'windows', 'android', 'ios'] as const)
-    for (const users of [1, 5, 1234]) for (const n of [1, 5000, 50_000, 1_234_567]) expect(await send(analyzed({ format, users, total: n }))).toBe(204)
+    for (const users of [1, 5, 1234]) for (const n of [1, 5000, 50_000, 1_234_567]) expect(await send(analyzed({ format, users, total: n }, 'from_geeknews'))).toBe(204)
+  expect(await send('analyze_done ios people_2 messages_under_1000 from_none')).toBe(204)
+  expect(await send('analyze_done ios people_2 messages_under_1000')).toBe(204) // 유입 경로를 붙이기 전의 화면
+  for (const bad of ['analyze_done ios people_2 messages_under_1000 from_x', 'analyze_done ios from_geeknews', 'visit from_none device_pc']) expect(await send(bad), bad).toBe(400)
   const t = await total()
-  expect(t).toMatchObject({ analyze_done: 48, 'analyze_done:ios': 12, 'analyze_done:people_10+': 16, 'analyze_done:messages_100000+': 12 })
-  expect(Object.keys(t)).toHaveLength(12)
+  expect(t).toMatchObject({ analyze_done: 50, 'analyze_done:from_geeknews': 48, 'analyze_done:from_none': 1, 'analyze_done:ios': 14, 'analyze_done:people_10+': 16, 'analyze_done:messages_100000+': 12 })
+  expect(Object.keys(t)).toHaveLength(14) // 조합은 저장하지 않는다
 })
 
 test('분석 실패는 고정된 원인 이름 넷으로만 센다', async () => {
@@ -56,6 +59,7 @@ test('분석 실패는 고정된 원인 이름 넷으로만 센다', async () =>
 })
 
 test('방문은 유입 경로와 기기를 따로 세고, 구간 없는 예전 방문과 합계가 이어진다', async () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-27T03:00:00Z')) // 나눠 센 숫자는 12월 26일부터 표에 나온다
   const db = file()
   server.close()
   const old = new DatabaseSync(db) // 구간이 생기기 전에 쌓인 저장소
@@ -69,8 +73,13 @@ test('방문은 유입 경로와 기기를 따로 세고, 구간 없는 예전 �
   expect(t).toMatchObject({ visit: 40 + SOURCES.length * DEVICES.length + 1, story_end: 7, 'visit:from_geeknews': 4, 'visit:device_android': SOURCES.length, guide_open: 1, pick_cancel: 1, 'pick_cancel:device_iphone': 1 })
   expect(Object.keys(t).filter((k) => k.startsWith('visit:'))).toHaveLength(SOURCES.length + DEVICES.length) // 조합은 저장하지 않는다
   const html = await (await stats('')).text()
-  for (const has of ['<li>방문 <b>85</b></li>', '<li>안내 페이지 열람 <b>1</b></li>', '<li>파일 선택 취소 <b>1</b></li>', '<th>GeekNews</th><td>4</td>', '<th>iPhone·iPad</th><td>11</td><td>1</td>']) expect(html).toContain(has)
+  for (const has of ['<li>방문 <b>85</b></li>', '<li>안내 페이지 열람 <b>1</b></li>', '<li>파일 선택 취소 <b>1</b></li>', '<th>GeekNews</th><td>4</td><td>0</td><td>보류</td>', '<th>iPhone·iPad</th><td>11</td><td>1</td>']) expect(html).toContain(has)
   expect(await (await stats('?format=csv')).text()).toContain(',visit:from_threads,4')
+  expect(await (await stats('?format=csv&days=7')).text()).toContain('2026-12-25,visit,40')
+  vi.mocked(Date.now).mockReturnValue(Date.parse('2027-01-02T03:00:00Z'))
+  for (const q of ['?format=csv&days=7', '?format=json&days=7', '?days=7']) expect(await (await stats(q)).text()).not.toContain('2026-12-25')
+  expect(await (await stats('?format=csv&days=3')).text()).toContain('2026-12-25') // 목록에 없는 기간은 전체
+  vi.restoreAllMocks()
 })
 
 test('완주는 합계를 이어 가며 셋으로 나누고, 완주율은 나눠 센 날부터 내 파일만 본다', async () => {
@@ -81,13 +90,13 @@ test('완주는 합계를 이어 가며 셋으로 나누고, 완주율은 나눠
   for (const bad of ['story_end files', 'story_end file x', 'story_end:file']) expect(await send(bad), bad).toBe(400)
   expect(await total()).toEqual({ story_end: 4, 'story_end:file': 1, 'story_end:sample': 1, 'story_end:link': 1 })
   const store = new DatabaseSync(db)
-  store.exec("DELETE FROM counts; INSERT INTO counts VALUES ('2026-12-25', 'analyze_done', 90), ('2026-12-25', 'story_end', 35), ('2026-12-26', 'analyze_done', 8), ('2026-12-26', 'story_end', 20), ('2026-12-26', 'story_end:file', 6), ('2026-12-26', 'story_end:sample', 10), ('2026-12-26', 'story_end:link', 4), ('2026-12-27', 'visit', 1)")
+  store.exec("DELETE FROM counts; INSERT INTO counts VALUES ('2026-12-25', 'analyze_done', 90), ('2026-12-25', 'story_end', 35), ('2026-12-26', 'analyze_done', 24), ('2026-12-26', 'story_end', 20), ('2026-12-26', 'story_end:file', 18), ('2026-12-26', 'story_end:sample', 10), ('2026-12-26', 'story_end:link', 4), ('2026-12-27', 'visit', 1)")
   store.close()
   const html = await (await stats('')).text()
-  const row = '<td>20</td><td>6</td><td>10</td><td>4</td><td>8</td><td>75%</td>'
+  const row = '<td>20</td><td>18</td><td>10</td><td>4</td><td>24</td><td>75%</td>'
   expect(html).toContain(`<th>2026-12-26</th>${row}`)
   expect(html).toContain(`<tr><th>합계</th>${row}`)
-  expect(html).toContain('<th>2026-12-27</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>-</td>') // 0으로 나누지 않는다
+  expect(html).toContain('<th>2026-12-27</th><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td><td>보류</td>') // 0으로 나누지 않는다
   expect(html.split('<th>2026-12-25</th>')).toHaveLength(2) // 나누기 전의 날은 이 표에 없다
 })
 

@@ -1,4 +1,4 @@
-import type { Cancelled, DEVICES, SOURCES, Visit } from './events.ts'
+import type { Cancelled, DEVICES, ORIGINS, SOURCES, Visit } from './events.ts'
 import { detectInApp, guessDevice } from './landing/inApp.ts'
 
 type Source = (typeof SOURCES)[number]
@@ -28,6 +28,9 @@ const TAGS = new Map<string, Source>([
 ])
 const TAG = '#from='
 let tag = ''
+/** 이 페이지의 유입 경로. 분석 완료에 붙인다. 메모리에만 있으므로 페이지를 떠나면 사라진다 */
+let origin: (typeof ORIGINS)[number] = 'from_none'
+export const cameFrom = () => origin
 
 /** 주소의 표시를 읽고 바로 지운다. 주소창의 주소를 다시 공유해도 채널이 따라가지 않는다. 공유 링크(#r=)는 건드리지 않는다 */
 export function takeTag() {
@@ -74,11 +77,11 @@ const here = () => deviceOf(navigator.userAgent, navigator.maxTouchPoints)
 export function visit(): Visit {
   const device = here()
   const tagged = taggedSource(tag, device)
-  if (tagged) return `visit ${tagged} ${device}`
+  if (tagged) return `visit ${(origin = tagged)} ${device}`
   const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[]
   if (entry?.type === 'reload' || entry?.type === 'back_forward') return 'visit'
   if (document.referrer && hostOf(document.referrer) === location.hostname) return 'visit'
-  return `visit ${sourceOf(document.referrer, navigator.userAgent)} ${device}`
+  return `visit ${(origin = sourceOf(document.referrer, navigator.userAgent))} ${device}`
 }
 
 export const cancelled = (): Cancelled => `pick_cancel ${here()}`

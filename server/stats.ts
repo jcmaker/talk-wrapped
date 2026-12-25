@@ -1,7 +1,9 @@
 // /stats 화면. 서버가 그리는 표 한 장이다. 브라우저용 번들(src/)에서는 부르지 않는다.
-import type { DEVICES, ENDS, SOURCES } from '../src/events.ts'
+import type { ENDS } from '../src/events.ts'
+import { add, DEVICE_NAMES, ENOUGH, HOLD, recent, type Row, SOURCE_NAMES, SPLIT_FROM, summary } from './summary.ts'
 
-export interface Row { day: string; event: string; n: number }
+/** 고를 수 있는 기간(일). 없으면 전체 */
+export const PERIODS = [7, 30] as const
 
 /** 한국 시간의 날짜와 시각 */
 export const kst = (now: number) => new Date(now + 9 * 3600_000).toISOString()
@@ -28,63 +30,60 @@ const COLUMNS: [string, string[], string?][] = [
   ['열람', ['link_open'], '링크 열람'],
 ]
 
-const SOURCE_NAMES: Record<(typeof SOURCES)[number], string> = {
-  from_direct: '직접·알 수 없음',
-  from_messenger: '메신저',
-  from_messenger_pc: 'PC 메신저',
-  from_instagram: '인스타그램',
-  from_threads: 'Threads',
-  from_search: '검색',
-  from_blog: '블로그',
-  from_geeknews: 'GeekNews',
-  from_disquiet: '디스콰이엇',
-  from_github: 'GitHub',
-  from_other: '기타',
-}
-const DEVICE_NAMES: Record<(typeof DEVICES)[number], string> = { device_android: 'Android', device_iphone: 'iPhone·iPad', device_pc: 'PC', device_other: '기타' }
 
 const END_NAMES: Record<(typeof ENDS)[number], string> = { file: '내 파일', sample: '샘플', link: '링크' }
-/** 완주를 셋으로 나눠 센 첫 온전한 날. 그 전의 분석까지 분모에 넣으면 비율이 낮게 나온다 */
-const SPLIT_FROM = '2026-12-26'
 
-/** rows는 최근 날짜부터. without이면 테스트 날짜를 이미 뺀 것이다 */
-export function page(rows: Row[], testDays: ReadonlySet<string>, without: boolean, now: number): string {
-  const add = (part: Row[], events: string[]) => part.reduce((s, r) => s + (events.includes(r.event) ? r.n : 0), 0)
-  const count = (part: Row[], events: string[]) => add(part, events).toLocaleString('ko-KR')
-  const ends = (part: Row[]) => {
-    const done = add(part, ['analyze_done'])
-    const ratio = done ? `${Math.round((add(part, ['story_end:file']) / done) * 100)}%` : '-'
-    return [['story_end'], ...Object.keys(END_NAMES).map((x) => [`story_end:${x}`]), ['analyze_done']].map((e) => `<td>${count(part, e)}</td>`).join('') + `<td>${ratio}</td>`
-  }
+/** all은 최근 날짜부터, 고른 기간 밖까지(직전 기간과 견주려고). without이면 테스트 날짜를 이미 뺀 것이다 */
+export function page(all: Row[], testDays: ReadonlySet<string>, without: boolean, now: number, period?: number): string {
+  const today = kst(now).slice(0, 10)
+  const rows = recent(all, today, period)
+  const count = (part: Row[], events: string[]) => add(part, ...events).toLocaleString('ko-KR')
   const cells = (part: Row[]) => COLUMNS.map(([, events]) => `<td>${count(part, events)}</td>`).join('')
-  const split = (names: Record<string, string>, events: string[]) => Object.entries(names).map(([key, name]) => `<tr><th>${name}</th>${events.map((e) => `<td>${count(rows, [`${e}:${key}`])}</td>`).join('')}</tr>`).join('\n')
+  const ratio = (n: number, of: number) => `<td>${of < ENOUGH ? HOLD : `${Math.round((n / of) * 100)}%`}</td>`
+  const ends = (part: Row[]) =>
+    [['story_end'], ...Object.keys(END_NAMES).map((x) => [`story_end:${x}`]), ['analyze_done']].map((e) => `<td>${count(part, e)}</td>`).join('') +
+    ratio(add(part, 'story_end:file'), add(part, 'analyze_done'))
   const days = [...new Set(rows.map((r) => r.day))]
   const since = rows.filter((r) => r.day >= SPLIT_FROM)
-  const q = without ? '&amp;test=0' : ''
+  /** 지금 보기에서 하나만 바꾼 주소 */
+  const link = (name: string, to: { format?: string; test?: boolean; days?: number | undefined }) => {
+    const { format, test, days: d } = { test: without, days: period, ...to }
+    return `<a href="?${[format && `format=${format}`, test && 'test=0', d && `days=${d}`].filter(Boolean).join('&amp;')}">${name}</a>`
+  }
+  const choices = [undefined, ...PERIODS].map((d) => {
+    const name = d ? `최근 ${d}일` : '전체'
+    return d === period ? `<b>${name}</b>` : link(name, { days: d })
+  })
   return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Talk Wrapped 통계</title><link rel="stylesheet" href="?format=css">
 <h1>Talk Wrapped 통계</h1>
 <p>고유 사용자 수가 아니라 횟수입니다. 하루는 한국 시간 기준입니다.<br>조회 시각 ${kst(now).slice(0, 19).replace('T', ' ')} (KST)</p>
+<p>${choices.join(' · ')}</p>
+${testDays.size ? `<p>${without ? `테스트 날짜(${[...testDays].join(', ')})를 뺀 숫자입니다. ${link('모두 보기', { test: false })}` : link('테스트 날짜 빼고 보기', { test: true })}</p>` : ''}
+${summary(all, testDays, without, today, period)}
+<h2>숫자</h2>
 <ul>${COLUMNS.map(([, events, name]) => (name ? `<li>${name} <b>${count(rows, events)}</b></li>` : '')).join('')}</ul>
-${testDays.size ? `<p>${without ? `테스트 날짜(${[...testDays].join(', ')})를 뺀 숫자입니다. <a href="?">모두 보기</a>` : '<a href="?test=0">테스트 날짜 빼고 보기</a>'}</p>` : ''}
 <table><tr><th>날짜</th>${COLUMNS.map(([name]) => `<th>${name}</th>`).join('')}</tr>
 ${days.map((d) => `<tr><th>${d}${testDays.has(d) ? '<br><small>테스트 포함</small>' : ''}</th>${cells(rows.filter((r) => r.day === d))}</tr>`).join('\n')}
 <tr><th>합계</th>${cells(rows)}</tr></table>
+<p>아래 세 표는 나눠 세기 시작한 ${SPLIT_FROM}부터의 숫자입니다.</p>
 <table><tr><th>날짜</th><th>완주</th>${Object.values(END_NAMES).map((name) => `<th>${name}</th>`).join('')}<th>분석</th><th>완주율</th></tr>
 ${days.filter((d) => d >= SPLIT_FROM).map((d) => `<tr><th>${d}</th>${ends(since.filter((r) => r.day === d))}</tr>`).join('\n')}
 <tr><th>합계</th>${ends(since)}</tr></table>
-<p>완주율은 내 파일 완주 ÷ 분석 완료입니다. 완주를 나눠 센 ${SPLIT_FROM}부터 보여 줍니다.</p>
-<table><tr><th>유입 경로</th><th>방문</th></tr>
-${split(SOURCE_NAMES, ['visit'])}</table>
+<p>완주율은 내 파일 완주 ÷ 분석 완료입니다.</p>
+<table><tr><th>유입 경로</th><th>방문</th><th>분석 완료</th><th>방문 대비</th></tr>
+${Object.entries(SOURCE_NAMES).map(([key, name]) => `<tr><th>${name}</th><td>${count(since, [`visit:${key}`])}</td><td>${count(since, [`analyze_done:${key}`])}</td>${ratio(add(since, `analyze_done:${key}`), add(since, `visit:${key}`))}</tr>`).join('\n')}
+<tr><th>경로 없음</th><td>-</td><td>${count(since, ['analyze_done:from_none'])}</td><td>-</td></tr></table>
+<p>‘경로 없음’은 공유 링크로 들어왔거나, 안내 페이지에서 돌아왔거나, 페이지를 다시 연 뒤의 분석입니다. 메신저에서 다른 브라우저로 옮겨 연 사람의 분석은 ‘직접·알 수 없음’에 들어갑니다. 그래서 채널별 비율은 실제보다 낮게 나옵니다.</p>
 <table><tr><th>기기</th><th>방문</th><th>파일 선택 취소</th></tr>
-${split(DEVICE_NAMES, ['visit', 'pick_cancel'])}</table>
-<p>공유 링크로 들어왔거나, 사이트 안에서 옮겨 왔거나, 다시 연 방문, 구간을 세기 전의 방문은 위 두 표에 없습니다.</p>
-<p><a href="?format=csv${q}">CSV</a> · <a href="?format=json${q}">JSON</a></p></html>`
+${Object.entries(DEVICE_NAMES).map(([key, name]) => `<tr><th>${name}</th><td>${count(since, [`visit:${key}`])}</td><td>${count(since, [`pick_cancel:${key}`])}</td></tr>`).join('\n')}</table>
+<p>${link('CSV', { format: 'csv' })} · ${link('JSON', { format: 'json' })}</p></html>`
 }
 
 /** CSP가 인라인 스타일을 막아서 따로 준다 */
 export const css = `body{font:16px/1.6 system-ui,sans-serif;max-width:44rem;margin:auto;padding:1rem;word-break:keep-all}
-h1{font-size:1.25rem}ul{padding-left:1.25rem}
+h1{font-size:1.25rem}h2{font-size:1.1rem}ul{padding-left:1.25rem}
 table{width:100%;border-collapse:collapse;margin-bottom:1.5rem;font-size:.875rem}
 th,td{padding:.4rem .15rem;border-bottom:1px solid #bbb;text-align:right;white-space:nowrap}
 th:first-child{text-align:left}
+.summary th,.summary td{white-space:normal}.summary td:last-child{white-space:nowrap}
 @media(max-width:30rem){table{font-size:.75rem}}`
