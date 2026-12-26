@@ -1,7 +1,8 @@
 import { useRef, type ReactNode } from 'react'
-import { THIS_YEAR } from '../core/types.ts'
+import { copyOf, type Season } from '../season.ts'
 import { Button } from '../ui/Button.tsx'
 import { GitHubMark } from '../ui/icons.tsx'
+import { Falling, Hanging, Horizon, OnButton, SnowOnTitle } from '../ui/Seasonal.tsx'
 import { SourceLink } from '../ui/SourceLink.tsx'
 import { Stamp } from '../ui/Stamp.tsx'
 import { ExportGuide } from './ExportGuide.tsx'
@@ -12,6 +13,7 @@ import { detectInApp, FILE_HELP, fileHelpHref, thisDevice } from './inApp.ts'
 import { useFilePicker } from './useFilePicker.tsx'
 
 export interface LandingProps {
+  season: Season
   onFiles: (files: File[]) => void
   onSample: () => void
 }
@@ -28,34 +30,44 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-export default function Landing({ onFiles, onSample }: LandingProps) {
+export default function Landing({ season, onFiles, onSample }: LandingProps) {
   const { picker, open, askFirst } = useFilePicker(onFiles, '#export')
   const privacy = useRef<HTMLDialogElement>(null)
   const inApp = detectInApp(navigator.userAgent)
+  const copy = copyOf(season)
 
   return (
     <>
       {picker}
       <main>
-        <section className={`tone-blue ${PLATE} flex min-h-[calc(100svh-1.5rem)] flex-col pb-5 lg:pb-12`}>
+        <section className={`tone-blue ${PLATE} relative isolate flex min-h-[calc(100svh-1.5rem)] flex-col pb-5 lg:pb-12`}>
           {inApp && <InAppNotice app={inApp} />}
-          <p className="flex items-baseline gap-2 pt-4 text-sm font-bold lg:pt-8 lg:text-base">
+          <Horizon season={season.id} />
+          <p className="relative flex items-baseline gap-2 pt-4 text-sm font-bold lg:pt-8 lg:text-base">
             Talk Wrapped
             <span aria-hidden="true" className="ledger-leader" />
-            우리 톡방 연말결산
+            {copy.tagline}
+            <Hanging season={season.id} />
           </p>
           <div className="flex grow flex-col lg:grid lg:grid-cols-[1fr_22rem] lg:items-end lg:gap-12">
             <h1 className="my-auto pt-3 font-display lg:my-0 lg:pt-0">
-              <span className="block font-sans text-xl leading-none font-extrabold lg:text-4xl">{THIS_YEAR}년 우리</span>{' '}
-              <span className={`block leading-[0.98] whitespace-nowrap lg:text-[min(26vw,39svh)] ${inApp ? 'text-[min(51vw,15svh)]' : 'text-[min(51vw,24svh)]'}`}>
-                <span className="block">톡방</span> <span className="block lg:ml-[0.55em]">결산</span>
+              <span className="block font-sans text-xl leading-none font-extrabold lg:text-4xl">
+                {copy.lead}{' '}
+                {/* 위아래 여백을 빼서 줄 높이를 늘리지 않는다. 시즌이 바뀌어도 배치는 그대로여야 한다 */}
+                {copy.tag && <span className="-my-2 ml-1.5 inline-block border-4 border-double border-accent px-1.5 py-0.5 align-middle text-sm leading-none text-accent lg:-my-3 lg:ml-2 lg:border-6 lg:px-3 lg:py-1.5 lg:text-xl">{copy.tag}</span>}
+              </span>{' '}
+              <span className={`relative isolate block leading-[0.98] whitespace-nowrap lg:text-[min(26vw,39svh)] ${inApp ? 'text-[min(51vw,15svh)]' : 'text-[min(51vw,24svh)]'}`}>
+                <Falling season={season.id} className="inset-y-0 -inset-x-5 lg:-left-12" />
+                <span className="relative block">{copy.title[0]}<SnowOnTitle season={season.id} line={0} /></span>{' '}
+                <span className="relative block lg:ml-[0.55em]">{copy.title[1]}<SnowOnTitle season={season.id} line={1} /></span>
               </span>
             </h1>
             <div className="pt-3">
-              <p className="text-lg leading-snug font-bold lg:text-2xl">메신저 대화 파일을 넣으면, 누가 제일 떠들었는지 장부로 나옵니다.</p>
+              <p className="text-lg leading-snug font-bold lg:text-2xl">{copy.pitch}</p>
               <div className="mt-4 grid gap-2 lg:mt-8">
-                <Button look="accent" className="min-h-14 text-lg" onClick={askFirst}>
+                <Button look="accent" className="relative min-h-14 text-lg" onClick={askFirst}>
                   대화 파일 고르기
+                  <OnButton season={season.id} />
                 </Button>
                 <Button look="line" onClick={onSample}>
                   샘플로 체험하기
@@ -86,7 +98,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
             <p aria-hidden="true" className="mt-8 font-display text-[44vw] leading-[0.9] whitespace-nowrap text-accent lg:text-[25vw]">
               ㅋㅋㅋㅋㅋㅋ
             </p>
-            <h3 className="mt-4 text-lg font-bold">{THIS_YEAR}년 가장 긴 웃음</h3>
+            <h3 className="mt-4 text-lg font-bold">{copy.laugh}</h3>
             <Row label="도윤">ㅋ 47연타</Row>
           </div>
           <div className={`tone-mint ${PLATE} py-10 lg:col-span-7 lg:py-14`}>
@@ -113,7 +125,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
               <br />
               결산 끝
             </h2>
-            <p className="mt-6 text-lg">Talk Wrapped는 메신저에서 내보낸 대화 파일로 톡방의 1년을 결산하는 웹 서비스입니다. 누가 가장 많이 말했는지, 언제 가장 시끄러웠는지, {THIS_YEAR}년의 단어가 무엇이었는지 한 장씩 넘겨 봅니다.</p>
+            <p className="mt-6 text-lg">{copy.about}</p>
             <p className="mt-4 mb-6 text-lg">톡방 사람 모두에게 칭호를 하나씩 붙이고, 마지막에 결산 카드를 한 장 만듭니다. 카드는 이미지로 저장하고, 결과는 링크로 보낼 수 있습니다.</p>
           </div>
           <ol className="lg:self-end">
@@ -145,7 +157,8 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
           </div>
         </section>
 
-        <section aria-labelledby="trust" className={`tone-night ${PLATE} py-12 lg:grid lg:grid-cols-[7fr_5fr] lg:gap-16 lg:py-24`}>
+        {/* 도장은 2.4배로 시작해 줄어든다. 그 순간 화면이 옆으로 넘치지 않게 자른다 */}
+        <section aria-labelledby="trust" className={`tone-night ${PLATE} overflow-x-clip py-12 lg:grid lg:grid-cols-[7fr_5fr] lg:gap-16 lg:py-24`}>
           <div className="relative">
             <h2 id="trust" className="text-lg font-bold lg:text-2xl">
               서버로 보낸 대화

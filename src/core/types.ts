@@ -166,8 +166,6 @@ export interface Report {
   pairs: { a: number; b: number; count: number }[]
 }
 
-/** 이번 결산의 해. 기기 날짜를 따르지 않는다. 바꿀 때는 샘플(sample.ts)의 해도 함께 옮긴다. ADR 0025 */
-export const THIS_YEAR = 2026
 /** 그림과 링크는 해가 바뀐 뒤에도 남으므로 "올해"라고 쓰지 않는다 */
 export const yearWord = (year: number | null) => (year === null ? '그동안' : `${year}년`)
 

@@ -1,5 +1,5 @@
 import { Component, lazy, type ReactNode, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { type ChatInfo, type Report, type Slide, THIS_YEAR, TIME_LIMIT, type WorkerRequest, type WorkerResponse } from './core/types.ts'
+import { type ChatInfo, type Report, type Slide, TIME_LIMIT, type WorkerRequest, type WorkerResponse } from './core/types.ts'
 import { analyzed, failed, track } from './events.ts'
 import { loadContentFonts, showContentFonts } from './fonts.ts'
 import { ErrorScreen, type ErrorScreenProps } from './landing/ErrorScreen.tsx'
@@ -8,7 +8,8 @@ import { Loading, type LoadingProps } from './landing/Loading.tsx'
 import { YearPicker } from './landing/YearPicker.tsx'
 import { anonymize } from './share/anonymize.ts'
 import { readShareLink } from './share/link.ts'
-import { toneStyle } from './ui/tones.ts'
+import { seasonOf } from './season.ts'
+import { applySeason, toneStyle } from './ui/tones.ts'
 import { cameFrom, takeTag, visit } from './visit.ts'
 
 const loadStory = () => Promise.all([import('./story/Story.tsx'), import('./story/deck.ts')])
@@ -25,6 +26,10 @@ const StoryView = lazy(async () => {
     },
   }
 })
+
+/** 창을 연 때의 시기. 보는 도중에는 바뀌지 않는다 */
+const season = seasonOf(Date.now())
+applySeason(season.id)
 
 type View =
   | { at: 'landing' | 'story' | 'result' }
@@ -199,7 +204,7 @@ function Main() {
     setView({ at: 'loading', phase: 'count', ratio: 0.5 })
     try {
       const [{ sampleChat }, { buildReport }] = await loadSample()
-      setLoaded({ report: buildReport(sampleChat(), THIS_YEAR)!, source: 'sample' })
+      setLoaded({ report: buildReport(sampleChat(season.sampleYear), season.focus)!, source: 'sample' })
       setView({ at: 'story' })
     } catch {
       setView({ at: 'error', code: 'crash' })
@@ -220,8 +225,8 @@ function Main() {
   if (view.at === 'loading') return <Loading phase={view.phase} ratio={view.ratio} />
   if (view.at === 'error') return <ErrorScreen code={view.code} onFiles={openFiles} onHome={goHome} />
   if (!fonts && (view.at === 'years' || loaded)) return <Loading phase="count" ratio={1} />
-  if (view.at === 'years') return <YearPicker info={view.info} onPick={(year) => ask(getWorker(), { type: 'report', year })} onBack={goHome} />
-  if (!loaded || !report || view.at === 'landing') return <Landing onFiles={openFiles} onSample={() => void openSample()} />
+  if (view.at === 'years') return <YearPicker focus={season.focus} info={view.info} onPick={(year) => ask(getWorker(), { type: 'report', year })} onBack={goHome} />
+  if (!loaded || !report || view.at === 'landing') return <Landing season={season} onFiles={openFiles} onSample={() => void openSample()} />
   return (
     <Suspense fallback={<Loading phase="count" ratio={1} />}>
       {view.at === 'story' && notice && (

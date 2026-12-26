@@ -90,10 +90,8 @@ const [LEADER, SQUIRREL, , PHOTO, OWL] = [0, 1, 2, 3, 4] as const
 /** 1~12월의 활기. 봄가을이 산행철이다 */
 const MONTHS = [0.7, 0.6, 1, 1.35, 1.4, 0.95, 0.65, 0.6, 1.15, 1.6, 1.1, 0.8]
 const DAY = 86_400_000
-const START = Date.UTC(2026, 0, 1)
 const DAYS = 354 // 12월 20일까지
-const dayIndex = (month: number, day: number) => (Date.UTC(2026, month - 1, day) - START) / DAY
-const at = (month: number, day: number, hour: number, minute: number) => START + dayIndex(month, day) * DAY + (hour * 60 + minute) * 60_000
+const dayIndex = (month: number, day: number) => (Date.UTC(2026, month - 1, day) - Date.UTC(2026, 0, 1)) / DAY
 const BIG_DAY = dayIndex(10, 17) // 단풍 산행
 /** 단톡방이 얼어붙은 날들: 설 연휴, 한여름 휴가 */
 const QUIET = new Set([dayIndex(2, 15), dayIndex(2, 16), dayIndex(2, 17), dayIndex(2, 18), dayIndex(8, 4), dayIndex(8, 5), dayIndex(8, 20)])
@@ -108,8 +106,10 @@ function prng(seed: number) {
   }
 }
 
-/** "샘플로 체험하기"용 합성 톡방. 난수 시드가 고정이라 언제나 같은 결과다 */
-export function sampleChat(): ParsedChat {
+/** "샘플로 체험하기"용 합성 톡방. 난수 시드가 고정이라 같은 해면 언제나 같은 결과다 */
+export function sampleChat(year = 2026): ParsedChat {
+  const START = Date.UTC(year, 0, 1)
+  const at = (month: number, day: number, hour: number, minute: number) => START + dayIndex(month, day) * DAY + (hour * 60 + minute) * 60_000
   const random = prng(20261220)
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(random() * xs.length)]!
   const between = (a: number, b: number) => a + Math.floor(random() * (b - a + 1))
