@@ -18,6 +18,7 @@ export async function renderCard(report: Report, tone: ToneId, ratio: Ratio): Pr
   const small = tall ? 32 : 28
 
   if (tall) p.backdrop(model.year)
+  else p.edge()
 
   // 머리줄
   const brand = tall ? 42 : 32

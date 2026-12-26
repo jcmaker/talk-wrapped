@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import { copyOf, type Season } from '../season.ts'
 import { Button } from '../ui/Button.tsx'
 import { GitHubMark } from '../ui/icons.tsx'
+import { Art, Falling, Hanging, Horizon, SnowOnTitle } from '../ui/Seasonal.tsx'
 import { SourceLink } from '../ui/SourceLink.tsx'
 import { Stamp } from '../ui/Stamp.tsx'
 import { ExportGuide } from './ExportGuide.tsx'
@@ -39,12 +40,14 @@ export default function Landing({ season, onFiles, onSample }: LandingProps) {
     <>
       {picker}
       <main>
-        <section className={`tone-blue ${PLATE} flex min-h-[calc(100svh-1.5rem)] flex-col pb-5 lg:pb-12`}>
+        <section className={`tone-blue ${PLATE} relative isolate flex min-h-[calc(100svh-1.5rem)] flex-col pb-5 lg:pb-12`}>
           {inApp && <InAppNotice app={inApp} />}
-          <p className="flex items-baseline gap-2 pt-4 text-sm font-bold lg:pt-8 lg:text-base">
+          <Horizon season={season.id} />
+          <p className="relative flex items-baseline gap-2 pt-4 text-sm font-bold lg:pt-8 lg:text-base">
             Talk Wrapped
             <span aria-hidden="true" className="ledger-leader" />
             {copy.tagline}
+            <Hanging season={season.id} />
           </p>
           <div className="flex grow flex-col lg:grid lg:grid-cols-[1fr_22rem] lg:items-end lg:gap-12">
             <h1 className="my-auto pt-3 font-display lg:my-0 lg:pt-0">
@@ -53,15 +56,23 @@ export default function Landing({ season, onFiles, onSample }: LandingProps) {
                 {/* 위아래 여백을 빼서 줄 높이를 늘리지 않는다. 시즌이 바뀌어도 배치는 그대로여야 한다 */}
                 {copy.tag && <span className="-my-2 ml-1.5 inline-block border-4 border-double border-accent px-1.5 py-0.5 align-middle text-sm leading-none text-accent lg:-my-3 lg:ml-2 lg:border-6 lg:px-3 lg:py-1.5 lg:text-xl">{copy.tag}</span>}
               </span>{' '}
-              <span className={`block leading-[0.98] whitespace-nowrap lg:text-[min(26vw,39svh)] ${inApp ? 'text-[min(51vw,15svh)]' : 'text-[min(51vw,24svh)]'}`}>
-                <span className="block">{copy.title[0]}</span> <span className="block lg:ml-[0.55em]">{copy.title[1]}</span>
+              <span className={`relative isolate block leading-[0.98] whitespace-nowrap lg:text-[min(26vw,39svh)] ${inApp ? 'text-[min(51vw,15svh)]' : 'text-[min(51vw,24svh)]'}`}>
+                {season.id === 'newyear' && <Art name="sun" className="absolute top-[0.2em] left-[0.02em] -z-20 size-[1.72em] lg:left-[0.3em]" />}
+                <Falling season={season.id} className="inset-y-0 -inset-x-5 lg:-left-12" />
+                <span className="relative block">{copy.title[0]}<SnowOnTitle season={season.id} line={0} /></span>{' '}
+                <span className="relative block lg:ml-[0.55em]">{copy.title[1]}<SnowOnTitle season={season.id} line={1} /></span>
               </span>
             </h1>
             <div className="pt-3">
               <p className="text-lg leading-snug font-bold lg:text-2xl">{copy.pitch}</p>
               <div className="mt-4 grid gap-2 lg:mt-8">
-                <Button look="accent" className="min-h-14 text-lg" onClick={askFirst}>
+                <Button look="accent" className="relative min-h-14 text-lg" onClick={askFirst}>
                   대화 파일 고르기
+                  {season.id === 'yearend' && (
+                    <span aria-hidden="true" className="absolute inset-y-0 right-7 w-3 bg-[#c94f3d]">
+                      <Art name="bow" className="absolute -top-3.5 left-1/2 w-12 max-w-none -translate-x-1/2" />
+                    </span>
+                  )}
                 </Button>
                 <Button look="line" onClick={onSample}>
                   샘플로 체험하기

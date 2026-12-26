@@ -1,3 +1,5 @@
+import { active, stampWords } from '../season.ts'
+import { ART, INK } from '../ui/art.ts'
 import { FONT_BODY, FONT_DISPLAY, TONES } from '../ui/tones.ts'
 import { fitText, wrapText, WIDTH, type Measure, type Rect } from './layout.ts'
 
@@ -73,6 +75,42 @@ export class Painter {
     this.rect({ x, y: y + 11, w, h: 5 }, color)
   }
 
+  /** 시즌 장식 하나. (x, y)는 왼쪽 위, w는 너비 */
+  art(name: string, x: number, y: number, w: number) {
+    const { ctx } = this
+    const { w: own, parts } = ART[name]!
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.scale(w / own, w / own)
+    for (const p of parts) {
+      if ('art' in p) this.art(p.art, p.x, p.y, ART[p.art]!.w * p.scale)
+      else {
+        ctx.globalAlpha = p.opacity ?? 1
+        ctx.fillStyle = INK[p.fill]
+        const path = new Path2D(p.d)
+        ctx.fill(path, 'evenodd') // oxlint-disable-line unicorn/no-array-fill-with-reference-type -- 배열이 아니라 canvas다
+      }
+    }
+    ctx.restore()
+  }
+
+  /** 전구 줄. 화면의 점선과 같은 순서로 켠다 */
+  private bulbs(y: number) {
+    this.rect({ x: 0, y: y - 1, w: WIDTH, h: 3 }, this.tone.fg, 0.7)
+    for (let x = 30, i = 0; x < WIDTH; x += 51, i++) {
+      this.ctx.fillStyle = [INK.red, INK.gold, INK.pine][i % 3]!
+      this.ctx.beginPath()
+      this.ctx.arc(x, y, 11, 0, Math.PI * 2)
+      this.ctx.fill()
+    }
+  }
+
+  /** 정사각 카드는 가장자리가 좁아 맨 위 한 줄만 꾸민다 */
+  edge() {
+    if (active === 'yearend') this.bulbs(28)
+    if (active === 'newyear') for (let i = 0; i < 9; i++) this.art(i % 2 ? 'burst' : 'burstCream', 22 + i * 120, 8, 44)
+  }
+
   /** 장부 줄 + 아래로 잘려 나가는 거대한 활자. 안전 영역 밖을 채우는 무늬라 옅게 깐다 */
   backdrop(word: string) {
     const { ctx, height, tone } = this
@@ -81,10 +119,28 @@ export class Painter {
       this.rect({ x, y: 0, w: 2, h: 250 }, tone.fg, 0.22)
       this.rect({ x, y: 1552, w: 2, h: height - 1552 }, tone.fg, 0.22)
     }
-    const size = Math.floor((100 * WIDTH * 1.14) / this.measure('display')(word, 100))
-    ctx.globalAlpha = 0.26
-    this.text(word, WIDTH / 2, 1656, { size, color: tone.fg, face: 'display', align: 'center' })
-    ctx.globalAlpha = 1
+    // 시즌에는 큰 글자 대신 풍경을 놓는다. 둘을 겹치면 탁해진다
+    if (active === 'newyear') {
+      this.art('burstCream', 70, 66, 130)
+      this.art('burst', 780, 24, 220)
+      this.art('burst', 330, 34, 90)
+      this.art('burstCream', 560, 120, 110)
+      this.art('sun', 340, 1570, 400)
+      this.art('ridge', 0, 1560, WIDTH)
+    } else if (active === 'yearend') {
+      this.bulbs(40)
+      this.art('ballRed', 110, 62, 118)
+      this.art('ballGold', 300, 52, 86)
+      this.art('ballPine', 660, 54, 96)
+      this.art('ballRed', 850, 50, 130)
+      for (const [name, x, w] of [['tree', -10, 150], ['tree', 320, 120], ['tree', 610, 130], ['tree', 945, 150], ['bigTree', 130, 200], ['bigTree', 735, 215]] as const) this.art(name, x, 1890 - w * 1.5, w)
+      this.art('ground', 0, 1872, WIDTH)
+    } else {
+      const size = Math.floor((100 * WIDTH * 1.14) / this.measure('display')(word, 100))
+      ctx.globalAlpha = 0.26
+      this.text(word, WIDTH / 2, 1656, { size, color: tone.fg, face: 'display', align: 'center' })
+      ctx.globalAlpha = 1
+    }
   }
 
   stamp(r: Rect) {
@@ -101,7 +157,7 @@ export class Painter {
       ctx.stroke()
     }
     // 이 활자는 작으면 뭉개진다. 두 줄로 나눠 최대한 키운다
-    for (const [i, word] of ['결산', '완료'].entries()) this.fit(word, { x: -R * 0.62, y: -R * 0.57 + i * R * 0.6, w: R * 1.24, h: R * 0.54 }, { max: 200, min: 10, color: tone.accent, align: 'center' })
+    for (const [i, word] of stampWords().entries()) this.fit(word, { x: -R * 0.62, y: -R * 0.57 + i * R * 0.6, w: R * 1.24, h: R * 0.54 }, { max: 200, min: 10, color: tone.accent, align: 'center' })
     ctx.restore()
   }
 

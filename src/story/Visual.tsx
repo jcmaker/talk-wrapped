@@ -1,5 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import type { DateStr, Slide, Visual as VisualModel } from '../core/types.ts'
+import { active, stampWords } from '../season.ts'
+import { Falling, Scene } from '../ui/Seasonal.tsx'
 import { Stamp } from '../ui/Stamp.tsx'
 
 type Of<T extends VisualModel['type']> = Extract<VisualModel, { type: T }>
@@ -411,7 +413,11 @@ export function Page({ slide }: { slide: Slide }) {
       return (
         <>
           <Title slide={slide} height={36} />
-          <div className="flex min-h-0 flex-1 items-center justify-end"><Stamp className="mr-4 w-[min(7.5rem,16cqh)]! text-[min(2.3rem,4.9cqh)]!" /></div>
+          <div className="relative isolate flex min-h-0 flex-1 items-center justify-end">
+            <Falling season={active} className="inset-y-0 -inset-x-4" />
+            <Scene className="absolute inset-y-0 left-0 h-full w-[64%]" />
+            <Stamp text={stampWords().join('\n')} className={`${active === 'usual' ? '' : 'bg-bg'} mr-4 w-[min(7.5rem,16cqh)]! text-[min(2.3rem,4.9cqh)]!`} />
+          </div>
           {v.type === 'roles' && <Facts rows={v.rows} />}
           <Total label="합계" slide={slide} height={13} />
           <Body slide={slide} />

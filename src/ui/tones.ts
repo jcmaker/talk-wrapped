@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { ToneId } from '../core/types.ts'
-import { SEASON_ACCENT, type SeasonId } from '../season.ts'
+import { LOOKS, setActive, type SeasonId } from '../season.ts'
 
 /**
  * 색의 단일 원천. DOM은 toneStyle()로 CSS 변수를 받고, canvas는 값을 직접 읽는다.
@@ -18,11 +18,15 @@ export const TONES: Record<ToneId, { name: string; bg: string; fg: string; accen
 
 /** 시즌 층을 얹는다. 앱이 뜰 때 한 번 부른다. 화면과 저장하는 그림이 같은 값을 쓴다 */
 export function applySeason(id: SeasonId) {
-  const accent = SEASON_ACCENT[id]
-  if (!accent) return
-  TONES.blue = { ...TONES.blue, accent }
-  document.documentElement.classList.add('season')
-  document.documentElement.style.setProperty('--season-accent', accent)
+  setActive(id)
+  if (id === 'usual') return
+  const { main, strip } = LOOKS[id]
+  TONES.blue = main
+  const root = document.documentElement
+  root.classList.add('season', id)
+  for (const [name, plate] of Object.entries({ main, strip }))
+    for (const key of ['bg', 'fg', 'accent', 'onAccent'] as const) root.style.setProperty(`--${name}-${key}`, plate[key])
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', main.bg)
 }
 
 export function toneStyle(tone: ToneId): CSSProperties {

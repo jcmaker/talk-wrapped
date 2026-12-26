@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 import { buildReport } from '../src/core/aggregate/index.ts'
 import { sampleChat } from '../src/core/sample.ts'
-import { copyOf, SEASON_ACCENT, seasonOf } from '../src/season.ts'
-import { TONES } from '../src/ui/tones.ts'
+import { INK } from '../src/ui/art.ts'
+import { copyOf, LOOKS, seasonOf } from '../src/season.ts'
 
 test.each([
   ['2026-11-30T23:59:59+09:00', 'usual', null, 2025],
@@ -19,15 +19,21 @@ test.each([
   expect(buildReport(sampleChat(sampleYear), focus)!.members).toHaveLength(7)
 })
 
-test('시즌 강조색도 대비 기준을 지킨다', () => {
+test('시즌 색도 대비 기준을 지킨다', () => {
   const lum = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number]
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
   }
-  const ratio = (light: string, dark: string) => (lum(light) + 0.05) / (lum(dark) + 0.05)
-  for (const accent of Object.values(SEASON_ACCENT)) {
-    // 표의 작은 글자에도 쓰므로 도형 기준(3:1)이 아니라 글자 기준을 지킨다
-    expect(ratio(accent, TONES.blue.bg)).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(accent, TONES.blue.onAccent)).toBeGreaterThanOrEqual(4.5)
+  const ratio = (a: string, b: string) => {
+    const [hi, lo] = [lum(a), lum(b)].toSorted((x, y) => y - x) as [number, number]
+    return (hi + 0.05) / (lo + 0.05)
   }
+  for (const { main, strip } of Object.values(LOOKS))
+    for (const plate of [main, strip]) {
+      expect(ratio(plate.bg, plate.fg)).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(plate.accent, plate.onAccent)).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(plate.accent, plate.bg)).toBeGreaterThanOrEqual(4.5) // 작은 표의 글자에도 쓴다
+    }
+  // 큰 제목 뒤에 뜨는 해 위에서도 글자가 읽힌다
+  expect(ratio(INK.sun, LOOKS.newyear.main.fg)).toBeGreaterThanOrEqual(4.5)
 })

@@ -1,4 +1,6 @@
 import { FEW_MESSAGES, type ChatInfo, type NoteId } from '../core/types.ts'
+import { active, pickerTone } from '../season.ts'
+import { Falling, Scene } from '../ui/Seasonal.tsx'
 import { toneStyle } from '../ui/tones.ts'
 
 export interface YearPickerProps {
@@ -23,8 +25,8 @@ export function YearPicker({ info, focus, onPick, onBack }: YearPickerProps) {
   const notes = Object.entries(info.notes) as [NoteId, number][]
 
   return (
-    <main style={toneStyle('mint')} className="flex min-h-svh flex-col bg-bg px-5 py-6 text-fg lg:grid lg:grid-cols-[5fr_7fr] lg:gap-16 lg:p-12">
-      <div>
+    <main style={toneStyle(pickerTone())} className="flex min-h-svh flex-col bg-bg px-5 py-6 text-fg lg:grid lg:grid-cols-[5fr_7fr] lg:gap-16 lg:p-12">
+      <div className="lg:col-start-1 lg:row-start-1">
         <button type="button" onClick={onBack} className="min-h-12 font-bold underline underline-offset-4">
           처음으로
         </button>
@@ -45,7 +47,7 @@ export function YearPicker({ info, focus, onPick, onBack }: YearPickerProps) {
           </section>
         )}
       </div>
-      <ul className="mt-6 lg:mt-0 lg:self-end">
+      <ul className="mt-6 lg:col-start-2 lg:row-start-1 lg:mt-0 lg:self-end">
         {info.years.map(({ year, count: n }) => (
           <li key={year} className={year === main ? '' : 'border-b-2 border-dotted border-fg'}>
             <button
@@ -70,6 +72,13 @@ export function YearPicker({ info, focus, onPick, onBack }: YearPickerProps) {
           </button>
         </li>
       </ul>
+      {active !== 'usual' && (
+        // 휴대폰에서는 목록 아래 남는 자리, PC에서는 제목 아래 빈자리. 알릴 말이 있으면 PC에서는 비운다
+        <div className={`relative isolate -mx-5 mt-auto -mb-6 pt-8 lg:col-start-1 lg:row-start-1 lg:mx-0 lg:-mb-12 lg:-ml-12 lg:mt-0 lg:self-end ${notes.length ? 'lg:hidden' : ''}`}>
+          <Falling season={active} className="inset-0" />
+          <Scene fit="xMidYMax meet" className="block h-[34svh] w-full lg:h-[42svh]" />
+        </div>
+      )}
     </main>
   )
 }

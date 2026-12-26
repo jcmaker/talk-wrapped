@@ -35,8 +35,9 @@
   .tone-mint { --bg: #95d2b6; --fg: #16172b; --accent: #3141a4; --on-accent: #f3ede1; }
   .tone-lilac { --bg: #a796de; --fg: #16172b; --accent: #900e26; --on-accent: #f3ede1; }
   .tone-night { --bg: #16172b; --fg: #f3ede1; --accent: #95d2b6; --on-accent: #16172b; }
-  /* 시즌 층(src/season.ts). 파란 판의 강조색 하나만 바꾼다. 평상시에는 이 클래스가 없다 */
-  :root.season .tone-blue { --accent: var(--season-accent); }
+  /* 시즌 층(src/season.ts). 파란 판과 첫 화면 바로 아래 판의 색을 바꾼다. 평상시에는 이 클래스가 없다 */
+  :root.season, :root.season .tone-blue { --bg: var(--main-bg); --fg: var(--main-fg); --accent: var(--main-accent); --on-accent: var(--main-onAccent); }
+  :root.season .tone-pink { --bg: var(--strip-bg); --fg: var(--strip-fg); --accent: var(--strip-accent); --on-accent: var(--strip-onAccent); }
   /* 대화에서 나온 글자를 그리는 통짜 글꼴. 쪼갠 글꼴로 그리면 어떤 글자가 나왔는지가 파일 요청에 드러난다(src/fonts.ts) */
   .content-fonts {
     --display: 'Gasoek Full', 'Pretendard Full', sans-serif;
@@ -83,6 +84,26 @@
   }
 }
 
+/* 연말에는 장부의 점선이 전구 줄이 된다. 자리는 그대로다 */
+:root.yearend .ledger-leader {
+  height: 9px;
+  border: 0;
+  opacity: 1;
+  background:
+    radial-gradient(circle at 7px 50%, #c94f3d 3.5px, transparent 4px),
+    radial-gradient(circle at 21px 50%, #e3c078 3.5px, transparent 4px),
+    radial-gradient(circle at 35px 50%, #3f8a66 3.5px, transparent 4px),
+    linear-gradient(currentColor, currentColor) 0 50% / 100% 1px no-repeat;
+  background-size: 42px 9px, 42px 9px, 42px 9px, 100% 1px;
+}
+
+@keyframes season-fall {
+  to { transform: translateY(15rem); }
+}
+.season-fall {
+  animation: season-fall 14s linear infinite;
+}
+
 @keyframes stamp {
   from { opacity: 0; transform: rotate(-24deg) scale(2.4); }
   60% { opacity: 1; transform: rotate(-9deg) scale(0.94); }
@@ -103,5 +124,9 @@
     animation-delay: 0ms !important;
     /* duration만 줄이면 기본값 all 때문에 없던 색 전환이 생겨 앞 장 글자색이 남는다 */
     transition: none !important;
+  }
+  /* 끝없이 도는 것은 짧게 줄이면 깜박인다. 아예 멈춘 그림으로 둔다 */
+  .season-fall {
+    animation: none !important;
   }
 }
