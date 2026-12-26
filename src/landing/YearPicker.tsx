@@ -1,5 +1,5 @@
 import { FEW_MESSAGES, type ChatInfo, type NoteId } from '../core/types.ts'
-import { active, pickerTone } from '../season.ts'
+import { active } from '../season.ts'
 import { Falling, Scene } from '../ui/Seasonal.tsx'
 import { toneStyle } from '../ui/tones.ts'
 
@@ -25,7 +25,7 @@ export function YearPicker({ info, focus, onPick, onBack }: YearPickerProps) {
   const notes = Object.entries(info.notes) as [NoteId, number][]
 
   return (
-    <main style={toneStyle(pickerTone())} className="flex min-h-svh flex-col bg-bg px-5 py-6 text-fg lg:grid lg:grid-cols-[5fr_7fr] lg:gap-16 lg:p-12">
+    <main style={toneStyle(active === 'usual' ? 'mint' : 'blue')} className="flex min-h-svh flex-col bg-bg px-5 py-6 text-fg lg:grid lg:grid-cols-[5fr_7fr] lg:gap-16 lg:p-12">
       <div className="lg:col-start-1 lg:row-start-1">
         <button type="button" onClick={onBack} className="min-h-12 font-bold underline underline-offset-4">
           처음으로

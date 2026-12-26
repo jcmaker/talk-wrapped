@@ -50,7 +50,7 @@ describe.each(['2027-01-01', '2027-01-15', '2027-03-01'])('기기 날짜가 %s�
   })
 })
 
-test('첫 화면은 "올해" 대신 2026년이라고 적는다', () => {
-  expect(home()).toContain('2026년 우리')
-  expect(home()).not.toContain('올해')
+test('정적 본문은 언제 빌드해도 평상시 문구다', () => {
+  expect(home()).toContain('우리 톡방 수다왕은')
+  expect(home()).not.toMatch(/올해|지난해|연말|크리스마스|New Year|20\d\d년/)
 })

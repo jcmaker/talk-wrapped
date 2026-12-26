@@ -3,8 +3,9 @@
  * 화면은 SVG로(src/ui/Seasonal.tsx), 저장하는 그림은 canvas로(src/card/paint.ts) 같은 도형을 그린다.
  * 말씨는 사이트와 같다: 납작한 면, 곧은 모서리, 도장의 두 줄, 장부의 점선.
  */
-export const INK = { snow: '#FFFFFF', cream: '#F3EDE1', pine: '#3F8A66', deep: '#2A6549', red: '#C94F3D', wine: '#900E26', gold: '#E3C078', apricot: '#F0B48A', sun: '#B8472B', shade: '#16172B' }
-type Color = keyof typeof INK
+export const INK = { snow: '#FFFFFF', cream: '#F3EDE1', pine: '#3F8A66', deep: '#2A6549', red: '#C94F3D', wine: '#900E26', gold: '#E3C078', apricot: '#F0B48A', shade: '#16172B' }
+/** bg는 지금 판의 바탕색이다. 산이 해를 가리게 할 때 쓴다 */
+type Color = keyof typeof INK | 'bg'
 interface Shape { d: string; fill: Color; opacity?: number }
 interface Put { art: string; x: number; y: number; scale: number }
 export interface Art { w: number; h: number; parts: (Shape | Put)[] }
@@ -30,6 +31,9 @@ const tier = (top: number, bottom: number, half: number, fill: Color): Shape[] =
 ]
 const tree = (fill: Color): Shape[] => [shape('wine', box(50, 158, 20, 22)), ...tier(82, 160, 54, fill), ...tier(50, 116, 42, fill), ...tier(20, 74, 29, fill)]
 
+/** 겹친 산 두 줄. 뒤에 있는 것이 비치지 않게 바탕색을 먼저 깐다 */
+const mountains = (back: string, front: string): Shape[] => [shape('bg', back), shape('bg', front), shape('shade', back, 0.3), shape('shade', front, 0.38)]
+
 export const ART: Record<string, Art> = {
   tree: { w: 120, h: 180, parts: [...tree('deep')] },
   /** 꾸민 나무 */
@@ -52,21 +56,28 @@ export const ART: Record<string, Art> = {
   burstCream: { w: 100, h: 100, parts: [shape('cream', ring(50, 50, 45, 12, 3.2)), shape('gold', ring(50, 50, 31, 12, 4, 0.5)), shape('cream', ring(50, 50, 16, 8, 2.8))] },
   fireSmall: { w: 130, h: 64, parts: [put('burst', 68, 0, 0.62), put('burstCream', 22, 20, 0.42), put('burstCream', 0, 4, 0.2)] },
   fireLarge: { w: 350, h: 300, parts: [put('burst', 130, 10, 2.1), put('burstCream', 20, 130, 1.5), put('burst', 10, 20, 0.7), put('burstCream', 250, 225, 0.7)] },
-  /** 도장처럼 금빛 테를 두른 해 */
-  sun: { w: 200, h: 200, parts: [shape('apricot', `${dot(100, 100, 100)}M3 100a97 97 0 1 1 194 0a97 97 0 1 1 -194 0z`), shape('sun', dot(100, 100, 91))] },
-  ridge: { w: 400, h: 160, parts: [shape('shade', 'M0 160V92L58 50L104 84L188 18L262 86L318 46L400 98V160z', 0.3), shape('shade', 'M0 160V122L82 90L150 128L244 82L330 126L400 100V160z', 0.38)] },
+  /** 해는 작은 금빛이고 언제나 산이나 버튼이 아래쪽을 가린다. 붉은 원을 크게 띄우지 않는다(docs/adr/0026) */
+  sun: { w: 200, h: 200, parts: [shape('apricot', ring(100, 100, 95, 32, 3.4)), shape('gold', dot(100, 100, 78))] },
+  ridge: { w: 400, h: 160, parts: mountains('M0 160V92L58 50L104 84L188 18L262 86L318 46L400 98V160z', 'M0 160V122L82 90L150 128L244 82L330 126L400 100V160z') },
   /** 양끝이 땅으로 내려앉는 산. 판 가운데 따로 놓을 때 쓴다 */
-  hill: { w: 400, h: 160, parts: [shape('shade', 'M0 160L58 74L104 104L188 18L262 86L318 58L400 160z', 0.3), shape('shade', 'M14 160L92 104L150 132L244 82L330 126L388 160z', 0.38)] },
+  hill: { w: 400, h: 160, parts: mountains('M0 160L58 74L104 104L188 18L262 86L318 58L400 160z', 'M14 160L92 104L150 132L244 82L330 126L388 160z') },
+  /** 첫 화면의 버튼 위로 뜨는 해 */
+  sunrise: { w: 300, h: 110, parts: [put('sun', 62, 8, 0.98), ...mountains('M0 110L62 66L108 90L190 54L300 110z', 'M20 110L104 84L160 104L232 74L290 110z')] },
   forest: { w: 400, h: 160, parts: [shape('shade', [[-20, 70, 100], [38, 50, 76], [84, 84, 124], [150, 56, 80], [196, 74, 108], [252, 52, 72], [292, 92, 136], [362, 60, 90]].map(([x, w, h]) => [0, 0.27, 0.52].map((t, i) => `M${x! + w! / 2} ${160 - h! + h! * t}L${x! + w! / 2 + (w! / 2) * [0.56, 0.78, 1][i]!} ${160 - h! + h! * [0.42, 0.7, 1][i]!}H${x! + w! / 2 - (w! / 2) * [0.56, 0.78, 1][i]!}z`).join('')).join(''), 0.3)] },
+  /** 나무를 뺀 연말의 둥근 눈 언덕 */
+  dunes: { w: 400, h: 160, parts: [shape('shade', 'M0 160V84Q70 34 150 82T300 66T400 78V160z', 0.26), shape('shade', 'M0 160V116Q90 84 180 122T340 104T400 118V160z', 0.3)] },
+  /** 전구 줄 */
+  bulbs: { w: 260, h: 10, parts: [shape('cream', box(0, 4.4, 260, 1.2)), ...(['red', 'gold', 'pine'] as const).map((c, i) => shape(c, Array.from({ length: 7 }, (_, n) => dot(9 + i * 12.4 + n * 37.2, 5, 4)).join('')))] },
   ground: { w: 400, h: 20, parts: [shape('snow', 'M0 20V11Q40 0 92 8T190 9T286 5T400 12V20z')] },
-  /** 결산 첫 장과 해 고르기에 세우는 한 장면 */
-  yearendScene: { w: 260, h: 190, parts: [put('tree', 0, 66, 0.66), put('tree', 166, 48, 0.76), put('bigTree', 62, 0, 1.02), put('ground', 0, 177, 0.65)] },
-  newyearScene: { w: 260, h: 190, parts: [put('burst', 0, 0, 0.62), put('burstCream', 196, 26, 0.5), put('sun', 60, 42, 0.7), put('hill', 0, 86, 0.65)] },
+  /** 결산 첫 장과 해 고르기에 세우는 한 장면. 이름은 시즌 이름 + Scene */
+  christmasScene: { w: 260, h: 190, parts: [put('tree', 0, 66, 0.66), put('tree', 166, 48, 0.76), put('bigTree', 62, 0, 1.02), put('ground', 0, 177, 0.65)] },
+yearendScene: { w: 260, h: 190, parts: [put('bulbs', 0, 0, 1), put('hangLarge', 28, 5, 0.56), put('ground', 0, 177, 0.65)] },
+  newyearScene: { w: 260, h: 190, parts: [put('burst', 0, 0, 0.8), put('burstCream', 168, 14, 0.72), put('burst', 96, 6, 0.34), put('sun', 128, 88, 0.4), put('hill', 0, 86, 0.65)] },
 }
 
 /** 흩날리는 것 한 칸(240×240). 이어 붙여 아래로 흘린다 */
-export const FALL: Record<'yearend' | 'newyear', Shape[]> = {
-  yearend: [
+export const FALL: Record<'snow' | 'confetti', Shape[]> = {
+  snow: [
     shape('snow', [[20, 30, 3.5], [74, 92, 2.5], [128, 18, 4.5], [196, 60, 3], [222, 142, 4], [44, 168, 4.5], [104, 204, 3], [160, 128, 2.5], [180, 216, 3.5], [10, 224, 2.5]].map(([x, y, r]) => dot(x!, y!, r!)).join('')),
     // 여섯 갈래 눈 결정 둘
     shape('snow', [[92, 52, 11], [206, 186, 9]].map(([x, y, r]) => [0, 60, 120].map((a) => {
@@ -75,7 +86,7 @@ export const FALL: Record<'yearend' | 'newyear', Shape[]> = {
       return `M${x! + c * r! + px} ${y! + s * r! + py}L${x! - c * r! + px} ${y! - s * r! + py}L${x! - c * r! - px} ${y! - s * r! - py}L${x! + c * r! - px} ${y! + s * r! - py}z`
     }).join('')).join('')),
   ],
-  newyear: [
+  confetti: [
     shape('gold', 'M20 24l10 5l-4 8l-10 -5zM150 60l12 0l0 6l-12 0zM60 190l5 -10l7 4l-5 10zM214 168l10 6l-4 6l-10 -6z'),
     shape('apricot', 'M96 40l5 11l-7 3l-5 -11zM200 30l11 -4l3 7l-11 4zM30 118l12 3l-2 7l-12 -3zM130 214l12 -2l1 7l-12 2z'),
     shape('cream', `${dot(60, 78, 3.5)}${dot(178, 118, 4)}${dot(108, 146, 3)}${dot(230, 84, 3)}${dot(12, 216, 3.5)}`),

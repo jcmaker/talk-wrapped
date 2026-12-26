@@ -19,11 +19,12 @@ export const TONES: Record<ToneId, { name: string; bg: string; fg: string; accen
 /** 시즌 층을 얹는다. 앱이 뜰 때 한 번 부른다. 화면과 저장하는 그림이 같은 값을 쓴다 */
 export function applySeason(id: SeasonId) {
   setActive(id)
-  if (id === 'usual') return
-  const { main, strip } = LOOKS[id]
+  const look = LOOKS[id]
+  if (!look) return
+  const { main, strip } = look
   TONES.blue = main
   const root = document.documentElement
-  root.classList.add('season', id)
+  root.classList.add('season', look.winter ? 'winter' : 'newyear')
   for (const [name, plate] of Object.entries({ main, strip }))
     for (const key of ['bg', 'fg', 'accent', 'onAccent'] as const) root.style.setProperty(`--${name}-${key}`, plate[key])
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', main.bg)

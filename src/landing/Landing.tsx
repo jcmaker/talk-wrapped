@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import { copyOf, type Season } from '../season.ts'
 import { Button } from '../ui/Button.tsx'
 import { GitHubMark } from '../ui/icons.tsx'
-import { Art, Falling, Hanging, Horizon, SnowOnTitle } from '../ui/Seasonal.tsx'
+import { Falling, Hanging, Horizon, OnButton, SnowOnTitle } from '../ui/Seasonal.tsx'
 import { SourceLink } from '../ui/SourceLink.tsx'
 import { Stamp } from '../ui/Stamp.tsx'
 import { ExportGuide } from './ExportGuide.tsx'
@@ -57,7 +57,6 @@ export default function Landing({ season, onFiles, onSample }: LandingProps) {
                 {copy.tag && <span className="-my-2 ml-1.5 inline-block border-4 border-double border-accent px-1.5 py-0.5 align-middle text-sm leading-none text-accent lg:-my-3 lg:ml-2 lg:border-6 lg:px-3 lg:py-1.5 lg:text-xl">{copy.tag}</span>}
               </span>{' '}
               <span className={`relative isolate block leading-[0.98] whitespace-nowrap lg:text-[min(26vw,39svh)] ${inApp ? 'text-[min(51vw,15svh)]' : 'text-[min(51vw,24svh)]'}`}>
-                {season.id === 'newyear' && <Art name="sun" className="absolute top-[0.2em] left-[0.02em] -z-20 size-[1.72em] lg:left-[0.3em]" />}
                 <Falling season={season.id} className="inset-y-0 -inset-x-5 lg:-left-12" />
                 <span className="relative block">{copy.title[0]}<SnowOnTitle season={season.id} line={0} /></span>{' '}
                 <span className="relative block lg:ml-[0.55em]">{copy.title[1]}<SnowOnTitle season={season.id} line={1} /></span>
@@ -68,11 +67,7 @@ export default function Landing({ season, onFiles, onSample }: LandingProps) {
               <div className="mt-4 grid gap-2 lg:mt-8">
                 <Button look="accent" className="relative min-h-14 text-lg" onClick={askFirst}>
                   대화 파일 고르기
-                  {season.id === 'yearend' && (
-                    <span aria-hidden="true" className="absolute inset-y-0 right-7 w-3 bg-[#c94f3d]">
-                      <Art name="bow" className="absolute -top-3.5 left-1/2 w-12 max-w-none -translate-x-1/2" />
-                    </span>
-                  )}
+                  <OnButton season={season.id} />
                 </Button>
                 <Button look="line" onClick={onSample}>
                   샘플로 체험하기
