@@ -166,10 +166,10 @@ export interface Report {
   pairs: { a: number; b: number; count: number }[]
 }
 
-/** 이번 결산의 해 */
+/** 이번 결산의 해. 기기 날짜를 따르지 않는다. 바꿀 때는 샘플(sample.ts)의 해도 함께 옮긴다. ADR 0025 */
 export const THIS_YEAR = 2026
-/** "올해"는 이번 결산의 해에만 쓴다. 지난 해는 "2025년", 전체 기간은 "그동안" */
-export const yearWord = (year: number | null) => (year === null ? '그동안' : year === THIS_YEAR ? '올해' : `${year}년`)
+/** 그림과 링크는 해가 바뀐 뒤에도 남으므로 "올해"라고 쓰지 않는다 */
+export const yearWord = (year: number | null) => (year === null ? '그동안' : `${year}년`)
 
 /** 메시지가 이보다 적은 해는 "전체 기간으로 볼까요?"를 권한다 */
 export const FEW_MESSAGES = 30
