@@ -1,8 +1,10 @@
-import { FEW_MESSAGES, THIS_YEAR, type ChatInfo, type NoteId } from '../core/types.ts'
+import { FEW_MESSAGES, type ChatInfo, type NoteId } from '../core/types.ts'
 import { toneStyle } from '../ui/tones.ts'
 
 export interface YearPickerProps {
   info: ChatInfo
+  /** 먼저 권하는 해. null이면 전체 기간 */
+  focus: number | null
   onPick: (year: number | null) => void
   onBack: () => void
 }
@@ -15,8 +17,8 @@ const NOTES: Record<NoteId, (n: string) => string> = {
 }
 const count = (n: number) => `${n.toLocaleString('ko-KR')}개`
 
-export function YearPicker({ info, onPick, onBack }: YearPickerProps) {
-  const main = info.years.some((y) => y.year === THIS_YEAR) ? THIS_YEAR : info.years[0]?.year
+export function YearPicker({ info, focus, onPick, onBack }: YearPickerProps) {
+  const main = focus === null || info.years.some((y) => y.year === focus) ? focus : info.years[0]?.year
 
   const notes = Object.entries(info.notes) as [NoteId, number][]
 
@@ -61,8 +63,8 @@ export function YearPicker({ info, onPick, onBack }: YearPickerProps) {
           </li>
         ))}
         <li className="ledger-total">
-          <button type="button" onClick={() => onPick(null)} className="flex min-h-16 w-full items-baseline gap-2 py-4 text-left">
-            <span className="font-sans text-2xl leading-none font-extrabold whitespace-nowrap">전체 기간</span>
+          <button type="button" onClick={() => onPick(null)} className={`flex min-h-16 w-full items-baseline gap-2 py-4 text-left ${main === null ? 'bg-accent px-4 text-on-accent' : ''}`}>
+            <span className={`font-sans leading-none font-extrabold whitespace-nowrap ${main === null ? 'text-[11vw] lg:text-[6vw]' : 'text-2xl'}`}>전체 기간</span>
             <span aria-hidden="true" className="ledger-leader" />
             <span className="text-lg font-bold whitespace-nowrap tabular-nums">{count(info.total)}</span>
           </button>

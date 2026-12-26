@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { ToneId } from '../core/types.ts'
+import { SEASON_ACCENT, type SeasonId } from '../season.ts'
 
 /**
  * 색의 단일 원천. DOM은 toneStyle()로 CSS 변수를 받고, canvas는 값을 직접 읽는다.
@@ -13,6 +14,15 @@ export const TONES: Record<ToneId, { name: string; bg: string; fg: string; accen
   mint: { name: '민트', bg: '#95D2B6', fg: '#16172B', accent: '#3141A4', onAccent: '#F3EDE1' },
   lilac: { name: '연보라', bg: '#A796DE', fg: '#16172B', accent: '#900E26', onAccent: '#F3EDE1' },
   night: { name: '밤', bg: '#16172B', fg: '#F3EDE1', accent: '#95D2B6', onAccent: '#16172B' },
+}
+
+/** 시즌 층을 얹는다. 앱이 뜰 때 한 번 부른다. 화면과 저장하는 그림이 같은 값을 쓴다 */
+export function applySeason(id: SeasonId) {
+  const accent = SEASON_ACCENT[id]
+  if (!accent) return
+  TONES.blue = { ...TONES.blue, accent }
+  document.documentElement.classList.add('season')
+  document.documentElement.style.setProperty('--season-accent', accent)
 }
 
 export function toneStyle(tone: ToneId): CSSProperties {
