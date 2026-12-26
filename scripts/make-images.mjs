@@ -1,6 +1,6 @@
 /**
  * public/og.png와 public/apple-touch-icon.png를 src/ui/tones.ts의 색으로 다시 만든다.
- * 색을 바꾼 뒤 `node scripts/make-images.mjs`로 한 번 돌린다. Playwright의 Chromium을 쓴다.
+ * 색이나 결산의 해를 바꾼 뒤 `node scripts/make-images.mjs`로 한 번 돌린다. Playwright의 Chromium을 쓴다.
  */
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +10,7 @@ import { TONES } from '../src/ui/tones.ts'
 const root = new URL('../', import.meta.url)
 const out = process.argv[2] ? new URL(process.argv[2], root) : new URL('public/', root)
 const { bg, fg, accent } = TONES.blue
-const rows = [['올해의 수다왕', '누구일까'], ['대화가 기기 밖으로 나간 양', '0'], ['Talk Wrapped', '우리 톡방 연말결산']]
+const rows = [['2026년의 수다왕', '누구일까'], ['대화가 기기 밖으로 나간 양', '0'], ['Talk Wrapped', '우리 톡방 연말결산']]
 
 const og = `<!doctype html><meta charset="utf-8">
 <link rel="stylesheet" href="node_modules/@fontsource/gasoek-one/index.css">

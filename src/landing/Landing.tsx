@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react'
+import { THIS_YEAR } from '../core/types.ts'
 import { Button } from '../ui/Button.tsx'
 import { GitHubMark } from '../ui/icons.tsx'
 import { SourceLink } from '../ui/SourceLink.tsx'
@@ -45,7 +46,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
           </p>
           <div className="flex grow flex-col lg:grid lg:grid-cols-[1fr_22rem] lg:items-end lg:gap-12">
             <h1 className="my-auto pt-3 font-display lg:my-0 lg:pt-0">
-              <span className="block font-sans text-xl leading-none font-extrabold lg:text-4xl">올해 우리</span>{' '}
+              <span className="block font-sans text-xl leading-none font-extrabold lg:text-4xl">{THIS_YEAR}년 우리</span>{' '}
               <span className={`block leading-[0.98] whitespace-nowrap lg:text-[min(26vw,39svh)] ${inApp ? 'text-[min(51vw,15svh)]' : 'text-[min(51vw,24svh)]'}`}>
                 <span className="block">톡방</span> <span className="block lg:ml-[0.55em]">결산</span>
               </span>
@@ -85,7 +86,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
             <p aria-hidden="true" className="mt-8 font-display text-[44vw] leading-[0.9] whitespace-nowrap text-accent lg:text-[25vw]">
               ㅋㅋㅋㅋㅋㅋ
             </p>
-            <h3 className="mt-4 text-lg font-bold">올해 가장 긴 웃음</h3>
+            <h3 className="mt-4 text-lg font-bold">{THIS_YEAR}년 가장 긴 웃음</h3>
             <Row label="도윤">ㅋ 47연타</Row>
           </div>
           <div className={`tone-mint ${PLATE} py-10 lg:col-span-7 lg:py-14`}>
@@ -112,7 +113,7 @@ export default function Landing({ onFiles, onSample }: LandingProps) {
               <br />
               결산 끝
             </h2>
-            <p className="mt-6 text-lg">Talk Wrapped는 메신저에서 내보낸 대화 파일로 톡방의 1년을 결산하는 웹 서비스입니다. 누가 가장 많이 말했는지, 언제 가장 시끄러웠는지, 올해의 단어가 무엇이었는지 한 장씩 넘겨 봅니다.</p>
+            <p className="mt-6 text-lg">Talk Wrapped는 메신저에서 내보낸 대화 파일로 톡방의 1년을 결산하는 웹 서비스입니다. 누가 가장 많이 말했는지, 언제 가장 시끄러웠는지, {THIS_YEAR}년의 단어가 무엇이었는지 한 장씩 넘겨 봅니다.</p>
             <p className="mt-4 mb-6 text-lg">톡방 사람 모두에게 칭호를 하나씩 붙이고, 마지막에 결산 카드를 한 장 만듭니다. 카드는 이미지로 저장하고, 결과는 링크로 보낼 수 있습니다.</p>
           </div>
           <ol className="lg:self-end">
