@@ -157,7 +157,8 @@ export default function Landing({ season, onFiles, onSample }: LandingProps) {
           </div>
         </section>
 
-        <section aria-labelledby="trust" className={`tone-night ${PLATE} py-12 lg:grid lg:grid-cols-[7fr_5fr] lg:gap-16 lg:py-24`}>
+        {/* 도장은 2.4배로 시작해 줄어든다. 그 순간 화면이 옆으로 넘치지 않게 자른다 */}
+        <section aria-labelledby="trust" className={`tone-night ${PLATE} overflow-x-clip py-12 lg:grid lg:grid-cols-[7fr_5fr] lg:gap-16 lg:py-24`}>
           <div className="relative">
             <h2 id="trust" className="text-lg font-bold lg:text-2xl">
               서버로 보낸 대화

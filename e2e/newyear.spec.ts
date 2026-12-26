@@ -39,7 +39,18 @@ for (const { today, lead, tag, stamp, bg, focus } of DAYS)
     await expect(heading).toContainText(tag)
     await expect(page.locator('main section').first()).toHaveCSS('background-color', bg)
     await expect(page.locator('body')).not.toContainText('올해')
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    // 도장이 가장 큰 첫 순간으로 되돌려 놓고 잰다
+    const over = await page.evaluate(() => {
+      const stamps = document.getAnimations().filter((a) => (a as CSSAnimation).animationName === 'stamp')
+      for (const a of stamps) {
+        a.pause()
+        a.currentTime = 0
+      }
+      const width = document.documentElement.scrollWidth - innerWidth
+      for (const a of stamps) a.finish()
+      return { stamps: stamps.length, width }
+    })
+    expect(over).toEqual({ stamps: 1, width: 0 })
     // 움직임 줄이기를 켜면 눈과 색종이가 멈춘다
     await expect(page.locator('.season-fall')).toHaveCount(focus ? 1 : 0)
     if (focus) await expect(page.locator('.season-fall')).toHaveCSS('animation-name', 'none')
